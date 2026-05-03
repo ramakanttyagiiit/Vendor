@@ -78,6 +78,64 @@ def send_email_notification(settings, to_emails: list, subject: str, html_body: 
     return email_utils.send_email(settings=settings, to_emails=to_emails, subject=subject, html_body=html_body)
 
 
+def send_slack_notification(url: str, title: str, text: str, color: str = "#F59E0B") -> bool:
+    import json, urllib.request
+    payload = {
+        "text": f"*{title}*\n{text}",
+        "blocks": [
+            {
+                "type": "header",
+                "text": {"type": "plain_text", "text": title, "emoji": True},
+            },
+            {
+                "type": "section",
+                "text": {"type": "mrkdwn", "text": text},
+            },
+            {
+                "type": "context",
+                "elements": [{"type": "mrkdwn", "text": "_Sent by VendoraFlow_"}],
+            },
+        ],
+        "attachments": [{"color": color, "fallback": title}],
+    }
+    body = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return resp.status < 300
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).error(f"Slack notification failed: {e}")
+        return False
+
+
+def send_teams_notification(url: str, title: str, text: str, color: str = "F59E0B") -> bool:
+    import json, urllib.request
+    payload = {
+        "@type": "MessageCard",
+        "@context": "http://schema.org/extensions",
+        "themeColor": color,
+        "summary": title,
+        "sections": [
+            {
+                "activityTitle": f"**{title}**",
+                "activitySubtitle": "VendoraFlow",
+                "activityText": text,
+                "markdown": True,
+            }
+        ],
+    }
+    body = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return resp.status < 300
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).error(f"Teams notification failed: {e}")
+        return False
+
+
 def create_notification(
     db: Session,
     user_id: int,

@@ -6,7 +6,7 @@ from typing import Optional
 from .. import models, schemas
 from ..auth import get_current_user
 from ..database import get_db
-from ..utils import create_notification, send_webhook, send_email_notification
+from ..utils import create_notification, send_webhook, send_email_notification, send_slack_notification, send_teams_notification
 
 router = APIRouter(tags=["vendor-portal"])
 
@@ -144,11 +144,21 @@ def submit_portal_form(token: str, body: schemas.PortalSubmitBody, db: Session =
         if "portal_submission" in (wh.events or []):
             send_webhook(wh.url, wh.secret, "portal_submission", webhook_payload)
 
+    # Send Slack / Teams alerts
+    app_settings = db.query(models.AppSettings).first()
+    slack_msg = f"*{vendor.company_name}* ({vendor.contact_person}) has submitted their vendor details via the self-service portal. Review in VendoraFlow."
+    teams_msg = f"**{vendor.company_name}** ({vendor.contact_person}) submitted vendor details via the self-service portal. Review in VendoraFlow."
+    if app_settings and app_settings.slack_webhook_url:
+        send_slack_notification(app_settings.slack_webhook_url, "New Portal Submission", slack_msg, color="#10B981")
+    if app_settings and app_settings.ms_teams_webhook_url:
+        send_teams_notification(app_settings.ms_teams_webhook_url, "New Portal Submission", teams_msg, color="10B981")
+
     # Send email to the portal link creator
     if pt.created_by:
         creator = db.query(models.User).filter(models.User.id == pt.created_by).first()
         app_settings = db.query(models.AppSettings).first()
-        if creator and app_settings and app_settings.smtp_enabled:
+        app_settings_for_email = db.query(models.AppSettings).first()
+        if creator and app_settings_for_email and app_settings_for_email.smtp_enabled:
             html = f"""
 <div style="font-family:sans-serif;max-width:480px;padding:24px;border:1px solid #e5e7eb;border-radius:8px;">
   <h2 style="font-size:18px;color:#111827;margin:0 0 12px;">Portal Submission Received</h2>
@@ -158,7 +168,7 @@ def submit_portal_form(token: str, body: schemas.PortalSubmitBody, db: Session =
   <p style="color:#6b7280;font-size:13px;">Review and verify the details in VendoraFlow.</p>
 </div>"""
             send_email_notification(
-                app_settings, [creator.email],
+                app_settings_for_email, [creator.email],
                 subject=f"[VendoraFlow] Portal Submission: {vendor.company_name}",
                 html_body=html,
             )

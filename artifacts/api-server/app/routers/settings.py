@@ -73,6 +73,8 @@ def update_settings(
         "smtpPort": "smtp_port", "smtpUsername": "smtp_username",
         "smtpPassword": "smtp_password", "smtpFromEmail": "smtp_from_email",
         "smtpFromName": "smtp_from_name", "smtpUseTls": "smtp_use_tls",
+        "slackWebhookUrl": "slack_webhook_url",
+        "msTeamsWebhookUrl": "ms_teams_webhook_url",
     }
     for k, v in body.model_dump(exclude_none=True).items():
         snake = field_map.get(k, k)
@@ -170,6 +172,34 @@ def delete_sla_config(
         raise HTTPException(status_code=404, detail="SLA config not found")
     db.delete(config)
     db.commit()
+
+
+@router.post("/messaging/test")
+def test_messaging(
+    body: dict,
+    current_user: models.User = Depends(require_roles("super_admin")),
+    db: Session = Depends(get_db),
+):
+    from ..utils import send_slack_notification, send_teams_notification
+    from fastapi import Body
+    channel = body.get("channel")
+    url = body.get("url", "").strip()
+    if not url:
+        raise HTTPException(status_code=400, detail="URL is required")
+
+    test_title = "VendoraFlow Test Message"
+    test_text = f"This is a test message from *VendoraFlow* sent by {current_user.email}. Your integration is working correctly."
+
+    if channel == "slack":
+        ok = send_slack_notification(url, test_title, test_text)
+    elif channel == "teams":
+        ok = send_teams_notification(url, test_title, test_text)
+    else:
+        raise HTTPException(status_code=400, detail="channel must be 'slack' or 'teams'")
+
+    if ok:
+        return {"message": f"Test message delivered to {channel.title()}"}
+    raise HTTPException(status_code=502, detail=f"Failed to deliver test message to {channel.title()}. Check the webhook URL.")
 
 
 @router.get("/webhook", response_model=list)
@@ -298,6 +328,8 @@ def _to_out(s: models.AppSettings) -> schemas.AppSettingsOut:
         smtpFromEmail=s.smtp_from_email,
         smtpFromName=s.smtp_from_name,
         smtpUseTls=s.smtp_use_tls if s.smtp_use_tls is not None else True,
+        slackWebhookUrl=s.slack_webhook_url,
+        msTeamsWebhookUrl=s.ms_teams_webhook_url,
         updatedAt=s.updated_at,
     )
 

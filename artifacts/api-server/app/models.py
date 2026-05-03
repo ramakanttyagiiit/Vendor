@@ -169,6 +169,9 @@ class AppSettings(Base):
     smtp_from_email = Column(String, nullable=True)
     smtp_from_name = Column(String, nullable=True)
     smtp_use_tls = Column(Boolean, nullable=False, default=True)
+    # Messaging integrations
+    slack_webhook_url = Column(String, nullable=True)
+    ms_teams_webhook_url = Column(String, nullable=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 

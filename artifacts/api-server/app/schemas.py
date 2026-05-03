@@ -440,6 +440,8 @@ class AppSettingsOut(BaseModel):
     smtpFromEmail: Optional[str] = None
     smtpFromName: Optional[str] = None
     smtpUseTls: bool = True
+    slackWebhookUrl: Optional[str] = None
+    msTeamsWebhookUrl: Optional[str] = None
     updatedAt: datetime
 
     class Config:
@@ -497,6 +499,8 @@ class UpdateSettingsBody(BaseModel):
     smtpFromEmail: Optional[str] = None
     smtpFromName: Optional[str] = None
     smtpUseTls: Optional[bool] = None
+    slackWebhookUrl: Optional[str] = None
+    msTeamsWebhookUrl: Optional[str] = None
 
 
 class InviteUserBody(BaseModel):

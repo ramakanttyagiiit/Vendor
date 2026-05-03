@@ -4,7 +4,7 @@ from typing import Optional
 from .. import models, schemas
 from ..auth import get_current_user, require_roles
 from ..database import get_db
-from ..utils import create_notification, send_webhook, send_email_notification
+from ..utils import create_notification, send_webhook, send_email_notification, send_slack_notification, send_teams_notification
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
 
@@ -163,6 +163,15 @@ def run_expiry_checks(db: Session, days_ahead: int = 30) -> dict:
                 ok = send_webhook(wh.url, wh.secret, "doc_expiry", webhook_payload)
                 if ok:
                     webhooks_fired += 1
+
+        slack_msg = f"*{vendor.company_name}* — _{doc.document_type}_ expires in *{days_left} day(s)* ({expiry_dt.strftime('%d %b %Y')}). Please review."
+        teams_msg = f"**{vendor.company_name}** — *{doc.document_type}* expires in **{days_left} day(s)** ({expiry_dt.strftime('%d %b %Y')}). Please review in VendoraFlow."
+
+        if app_settings and app_settings.slack_webhook_url:
+            send_slack_notification(app_settings.slack_webhook_url, "Document Expiry Alert", slack_msg, color="#EF4444")
+
+        if app_settings and app_settings.ms_teams_webhook_url:
+            send_teams_notification(app_settings.ms_teams_webhook_url, "Document Expiry Alert", teams_msg, color="EF4444")
 
     try:
         db.commit()

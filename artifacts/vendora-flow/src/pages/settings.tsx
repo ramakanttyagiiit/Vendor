@@ -44,6 +44,9 @@ export default function SettingsPage() {
   const [savedTab, setSavedTab] = useState<string | null>(null);
   const [smtpTestResult, setSmtpTestResult] = useState<{ ok: boolean; msg: string } | null>(null);
   const [smtpTesting, setSmtpTesting] = useState(false);
+  const [messagingForm, setMessagingForm] = useState({ slackWebhookUrl: "", msTeamsWebhookUrl: "" });
+  const [messagingTestResult, setMessagingTestResult] = useState<Record<string, { ok: boolean; msg: string }>>({});
+  const [messagingTesting, setMessagingTesting] = useState<string | null>(null);
   const [webhooks, setWebhooks] = useState<any[]>([]);
   const [webhookOpen, setWebhookOpen] = useState(false);
   const [webhookForm, setWebhookForm] = useState({ url: "", secret: "", events: [] as string[] });
@@ -78,6 +81,7 @@ export default function SettingsPage() {
       setQuoteForm({ landingQuoteText: s.landingQuoteText ?? "", landingQuoteAuthor: s.landingQuoteAuthor ?? "", landingQuoteAuthorTitle: s.landingQuoteAuthorTitle ?? "" });
       setPowerbiForm({ powerbiEnabled: s.powerbiEnabled ?? false, powerbiWorkspaceId: s.powerbiWorkspaceId ?? "", powerbiReportId: s.powerbiReportId ?? "", powerbiEmbedUrl: s.powerbiEmbedUrl ?? "", powerbiAccessToken: "" });
       setSmtpForm({ smtpEnabled: s.smtpEnabled ?? false, smtpHost: s.smtpHost ?? "", smtpPort: s.smtpPort ?? 587, smtpUsername: s.smtpUsername ?? "", smtpPassword: "", smtpFromEmail: s.smtpFromEmail ?? "", smtpFromName: s.smtpFromName ?? "", smtpUseTls: s.smtpUseTls ?? true });
+      setMessagingForm({ slackWebhookUrl: s.slackWebhookUrl ?? "", msTeamsWebhookUrl: s.msTeamsWebhookUrl ?? "" });
     }
   }, [settings]);
 
@@ -134,6 +138,26 @@ export default function SettingsPage() {
       setWebhookTestResult(r => ({ ...r, [id]: { ok: false, msg: "Request failed" } }));
     }
     setWebhookTesting(null);
+  };
+
+  const handleTestMessaging = async (channel: "slack" | "teams") => {
+    const url = channel === "slack" ? messagingForm.slackWebhookUrl : messagingForm.msTeamsWebhookUrl;
+    if (!url) return;
+    setMessagingTesting(channel);
+    setMessagingTestResult(r => ({ ...r, [channel]: { ok: false, msg: "" } }));
+    const token = localStorage.getItem("vendora_access");
+    try {
+      const res = await fetch(`${BASE_URL}/api/settings/messaging/test`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ channel, url }),
+      });
+      const data = await res.json();
+      setMessagingTestResult(r => ({ ...r, [channel]: { ok: res.ok, msg: data.message ?? data.detail ?? "Unknown" } }));
+    } catch {
+      setMessagingTestResult(r => ({ ...r, [channel]: { ok: false, msg: "Request failed" } }));
+    }
+    setMessagingTesting(null);
   };
 
   const WEBHOOK_EVENTS = [
@@ -282,6 +306,7 @@ export default function SettingsPage() {
             <TabsTrigger value="powerbi" className="gap-1.5"><BarChart3 className="w-3.5 h-3.5" />Power BI</TabsTrigger>
             <TabsTrigger value="email" className="gap-1.5"><Mail className="w-3.5 h-3.5" />Email</TabsTrigger>
             <TabsTrigger value="roles" className="gap-1.5"><ShieldCheck className="w-3.5 h-3.5" />Roles ({roles.length})</TabsTrigger>
+            <TabsTrigger value="messaging" className="gap-1.5"><Send className="w-3.5 h-3.5" />Messaging</TabsTrigger>
             <TabsTrigger value="webhooks" className="gap-1.5"><Webhook className="w-3.5 h-3.5" />Webhooks</TabsTrigger>
             <TabsTrigger value="sla" className="gap-1.5"><Lock className="w-3.5 h-3.5" />SLA ({slaList.length})</TabsTrigger>
           </TabsList>
@@ -567,6 +592,100 @@ export default function SettingsPage() {
                 )}
               </div>
             </div>
+          </TabsContent>
+
+          {/* ─── MESSAGING ─── */}
+          <TabsContent value="messaging" className="mt-4 max-w-xl">
+            <Card className="border-border">
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-sm">Messaging Integrations</CardTitle>
+                  <SavedBanner tab="messaging" />
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Connect Slack and/or Microsoft Teams to receive real-time alerts on portal submissions and document expirations.
+                </p>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {/* Slack */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <div className="w-5 h-5 rounded bg-[#4A154B] flex items-center justify-center shrink-0">
+                      <svg viewBox="0 0 24 24" className="w-3 h-3 fill-white"><path d="M5.042 15.165a2.528 2.528 0 0 1-2.52 2.523A2.528 2.528 0 0 1 0 15.165a2.527 2.527 0 0 1 2.522-2.52h2.52v2.52zM6.313 15.165a2.527 2.527 0 0 1 2.521-2.52 2.527 2.527 0 0 1 2.521 2.52v6.313A2.528 2.528 0 0 1 8.834 24a2.528 2.528 0 0 1-2.521-2.522v-6.313zM8.834 5.042a2.528 2.528 0 0 1-2.521-2.52A2.528 2.528 0 0 1 8.834 0a2.528 2.528 0 0 1 2.521 2.522v2.52H8.834zM8.834 6.313a2.528 2.528 0 0 1 2.521 2.521 2.528 2.528 0 0 1-2.521 2.521H2.522A2.528 2.528 0 0 1 0 8.834a2.528 2.528 0 0 1 2.522-2.521h6.312zM18.956 8.834a2.528 2.528 0 0 1 2.522-2.521A2.528 2.528 0 0 1 24 8.834a2.528 2.528 0 0 1-2.522 2.521h-2.522V8.834zM17.688 8.834a2.528 2.528 0 0 1-2.523 2.521 2.527 2.527 0 0 1-2.52-2.521V2.522A2.527 2.527 0 0 1 15.165 0a2.528 2.528 0 0 1 2.523 2.522v6.312zM15.165 18.956a2.528 2.528 0 0 1 2.523 2.522A2.528 2.528 0 0 1 15.165 24a2.527 2.527 0 0 1-2.52-2.522v-2.522h2.52zM15.165 17.688a2.527 2.527 0 0 1-2.52-2.523 2.526 2.526 0 0 1 2.52-2.52h6.313A2.527 2.527 0 0 1 24 15.165a2.528 2.528 0 0 1-2.522 2.523h-6.313z"/></svg>
+                    </div>
+                    <p className="text-sm font-semibold">Slack</p>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Incoming Webhook URL</Label>
+                    <Input
+                      value={messagingForm.slackWebhookUrl}
+                      onChange={e => setMessagingForm(f => ({ ...f, slackWebhookUrl: e.target.value }))}
+                      placeholder="https://hooks.slack.com/services/T.../B.../..."
+                    />
+                    <p className="text-[10px] text-muted-foreground">
+                      Create an Incoming Webhook in your Slack App settings. Alerts for portal submissions and document expirations will be posted to the linked channel.
+                    </p>
+                  </div>
+                  {messagingTestResult["slack"]?.msg && (
+                    <div className={cn("flex items-center gap-2 text-xs p-2 rounded", messagingTestResult["slack"].ok ? "bg-emerald-500/10 text-emerald-400" : "bg-rose-500/10 text-rose-400")}>
+                      {messagingTestResult["slack"].ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
+                      {messagingTestResult["slack"].msg}
+                    </div>
+                  )}
+                  <Button
+                    size="sm" variant="outline"
+                    className="gap-1.5"
+                    disabled={!messagingForm.slackWebhookUrl || messagingTesting === "slack"}
+                    onClick={() => handleTestMessaging("slack")}
+                  >
+                    {messagingTesting === "slack" ? <><RefreshCw className="w-3.5 h-3.5 animate-spin" />Sending...</> : <><Send className="w-3.5 h-3.5" />Send Test Message</>}
+                  </Button>
+                </div>
+
+                <div className="border-t border-border" />
+
+                {/* Microsoft Teams */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <div className="w-5 h-5 rounded bg-[#4B53BC] flex items-center justify-center shrink-0">
+                      <svg viewBox="0 0 24 24" className="w-3 h-3 fill-white"><path d="M20.625 6.6h-2.438v9.075c0 1.613-1.313 2.925-2.937 2.925H9.037A3.375 3.375 0 0 0 12.375 21H20.625A2.378 2.378 0 0 0 23 18.638V8.962A2.378 2.378 0 0 0 20.625 6.6zM14.963 3H6.787A2.288 2.288 0 0 0 4.5 5.288v8.175c0 1.238.988 2.25 2.288 2.25h8.175A2.288 2.288 0 0 0 17.25 13.463V5.288A2.288 2.288 0 0 0 14.963 3zm-2.588 7.875H10.5v4.5H9V10.875H7.125V9.375h6.25v1.5z"/></svg>
+                    </div>
+                    <p className="text-sm font-semibold">Microsoft Teams</p>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Incoming Webhook URL</Label>
+                    <Input
+                      value={messagingForm.msTeamsWebhookUrl}
+                      onChange={e => setMessagingForm(f => ({ ...f, msTeamsWebhookUrl: e.target.value }))}
+                      placeholder="https://your-org.webhook.office.com/webhookb2/..."
+                    />
+                    <p className="text-[10px] text-muted-foreground">
+                      Add an Incoming Webhook connector to your Teams channel. Alerts for portal submissions and document expirations will be posted there.
+                    </p>
+                  </div>
+                  {messagingTestResult["teams"]?.msg && (
+                    <div className={cn("flex items-center gap-2 text-xs p-2 rounded", messagingTestResult["teams"].ok ? "bg-emerald-500/10 text-emerald-400" : "bg-rose-500/10 text-rose-400")}>
+                      {messagingTestResult["teams"].ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
+                      {messagingTestResult["teams"].msg}
+                    </div>
+                  )}
+                  <Button
+                    size="sm" variant="outline"
+                    className="gap-1.5"
+                    disabled={!messagingForm.msTeamsWebhookUrl || messagingTesting === "teams"}
+                    onClick={() => handleTestMessaging("teams")}
+                  >
+                    {messagingTesting === "teams" ? <><RefreshCw className="w-3.5 h-3.5 animate-spin" />Sending...</> : <><Send className="w-3.5 h-3.5" />Send Test Message</>}
+                  </Button>
+                </div>
+
+                <div className="border-t border-border pt-4">
+                  <Button size="sm" disabled={updateSettings.isPending} onClick={() => saveSection(messagingForm, "messaging")}>
+                    {updateSettings.isPending ? "Saving..." : "Save Messaging Settings"}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
           </TabsContent>
 
           {/* ─── WEBHOOKS ─── */}
