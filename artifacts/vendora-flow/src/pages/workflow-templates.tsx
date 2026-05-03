@@ -180,7 +180,7 @@ export default function WorkflowTemplatesPage() {
                 />
               </div>
               {applyResult && (
-                <div className={cn("p-3 rounded border text-sm", applyResult.error ? "bg-destructive/10 border-destructive/30 text-destructive" : "bg-emerald-50 border-emerald-200 text-emerald-800")}>
+                <div className={cn("p-3 rounded border text-sm", applyResult.error ? "bg-destructive/10 border-destructive/30 text-destructive" : "bg-emerald-500/10 border-emerald-500/20 text-emerald-400")}>
                   {applyResult.error
                     ? applyResult.error
                     : `✓ Created ${applyResult.subtasksCreated} subtask(s) under Task #${applyResult.parentTaskId}`}
@@ -279,7 +279,7 @@ export default function WorkflowTemplatesPage() {
                       </button>
                       <GitBranch className="w-4 h-4 text-primary" />
                       <span className="text-sm font-medium">{tmpl.name}</span>
-                      <Badge variant="outline" className={cn("text-[10px]", tmpl.isActive ? "border-emerald-300 text-emerald-700" : "border-slate-300 text-slate-500")}>
+                      <Badge variant="outline" className={cn("text-[10px]", tmpl.isActive ? "border-emerald-500/30 text-emerald-400" : "border-white/15 text-white/35")}>
                         {tmpl.isActive ? "Active" : "Inactive"}
                       </Badge>
                       <span className="text-xs text-muted-foreground">{tmpl.steps.length} steps</span>

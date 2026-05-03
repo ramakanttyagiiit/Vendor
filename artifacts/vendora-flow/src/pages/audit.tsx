@@ -7,17 +7,17 @@ import { Search, Shield } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ENTITY_COLORS: Record<string, string> = {
-  vendor: "bg-blue-100 text-blue-700",
-  task: "bg-purple-100 text-purple-700",
-  user: "bg-emerald-100 text-emerald-700",
-  form: "bg-amber-100 text-amber-700",
-  department: "bg-cyan-100 text-cyan-700",
-  settings: "bg-slate-100 text-slate-700",
-  role: "bg-indigo-100 text-indigo-700",
-  report_schedule: "bg-rose-100 text-rose-700",
-  escalation_matrix: "bg-orange-100 text-orange-700",
-  assignment_rule: "bg-teal-100 text-teal-700",
-  workflow_template: "bg-lime-100 text-lime-700",
+  vendor: "bg-blue-500/15 text-blue-400",
+  task: "bg-purple-500/15 text-purple-400",
+  user: "bg-emerald-500/15 text-emerald-400",
+  form: "bg-amber-500/15 text-amber-400",
+  department: "bg-cyan-500/15 text-cyan-400",
+  settings: "bg-white/[0.07] text-white/50",
+  role: "bg-indigo-500/15 text-indigo-400",
+  report_schedule: "bg-rose-500/15 text-rose-400",
+  escalation_matrix: "bg-orange-500/15 text-orange-400",
+  assignment_rule: "bg-teal-500/15 text-teal-400",
+  workflow_template: "bg-lime-500/15 text-lime-400",
 };
 
 const ALL_ENTITY_TYPES = [

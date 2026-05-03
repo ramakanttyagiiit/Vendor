@@ -178,7 +178,7 @@ export default function SettingsPage() {
   const slaList = (slaConfigs as any[]) ?? [];
 
   const SavedBanner = ({ tab }: { tab: string }) => savedTab === tab ? (
-    <div className="flex items-center gap-2 text-emerald-600 text-sm font-medium animate-in fade-in">
+    <div className="flex items-center gap-2 text-emerald-400 text-sm font-medium animate-in fade-in">
       <CheckCircle2 className="w-4 h-4" /> Saved
     </div>
   ) : null;
@@ -336,7 +336,7 @@ export default function SettingsPage() {
                 </div>
                 {powerbiForm.powerbiEnabled && (
                   <div className="space-y-3 pt-2 border-t border-border">
-                    <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg"><p className="text-xs text-amber-800 font-medium">Power BI Embedded Setup</p><p className="text-[10px] text-amber-700 mt-1">Get your embed URL from Power BI Service → Report → File → Embed.</p></div>
+                    <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-lg"><p className="text-xs text-amber-400 font-medium">Power BI Embedded Setup</p><p className="text-[10px] text-amber-400/70 mt-1">Get your embed URL from Power BI Service → Report → File → Embed.</p></div>
                     <div className="grid grid-cols-2 gap-3">
                       <div className="space-y-1.5"><Label className="text-xs">Workspace ID</Label><Input value={powerbiForm.powerbiWorkspaceId ?? ""} onChange={e => setPowerbiForm((f: any) => ({ ...f, powerbiWorkspaceId: e.target.value }))} placeholder="xxxxxxxx-xxxx" className="font-mono text-xs" /></div>
                       <div className="space-y-1.5"><Label className="text-xs">Report ID</Label><Input value={powerbiForm.powerbiReportId ?? ""} onChange={e => setPowerbiForm((f: any) => ({ ...f, powerbiReportId: e.target.value }))} placeholder="xxxxxxxx-xxxx" className="font-mono text-xs" /></div>
@@ -360,9 +360,9 @@ export default function SettingsPage() {
                   <Toggle checked={smtpForm.smtpEnabled ?? false} onChange={v => setSmtpForm((f: any) => ({ ...f, smtpEnabled: v }))} />
                 </div>
 
-                <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                  <p className="text-xs text-blue-800 font-medium">Common SMTP Providers</p>
-                  <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 mt-1.5 text-[10px] text-blue-700">
+                <div className="p-3 bg-blue-500/10 border border-blue-500/20 rounded-lg">
+                  <p className="text-xs text-blue-400 font-medium">Common SMTP Providers</p>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 mt-1.5 text-[10px] text-blue-400/70">
                     <span>Gmail: smtp.gmail.com : 587</span>
                     <span>Outlook: smtp.office365.com : 587</span>
                     <span>SendGrid: smtp.sendgrid.net : 587</span>
@@ -391,7 +391,7 @@ export default function SettingsPage() {
                 </div>
 
                 {smtpTestResult && (
-                  <div className={cn("flex items-start gap-2 p-3 rounded-lg text-sm", smtpTestResult.ok ? "bg-emerald-50 border border-emerald-200 text-emerald-700" : "bg-rose-50 border border-rose-200 text-rose-700")}>
+                  <div className={cn("flex items-start gap-2 p-3 rounded-lg text-sm", smtpTestResult.ok ? "bg-emerald-500/10 border border-emerald-500/20 text-emerald-400" : "bg-rose-500/10 border border-rose-500/20 text-rose-400")}>
                     {smtpTestResult.ok ? <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" /> : <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />}
                     <span>{smtpTestResult.msg}</span>
                   </div>
@@ -429,7 +429,7 @@ export default function SettingsPage() {
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <p className="text-sm font-medium truncate">{r.displayName}</p>
-                          {r.isSystem && <span className="text-[9px] text-violet-600 bg-violet-50 border border-violet-200 px-1 rounded">system</span>}
+                          {r.isSystem && <span className="text-[9px] text-violet-400 bg-violet-500/15 border border-violet-500/25 px-1 rounded">system</span>}
                         </div>
                         <p className="text-[10px] text-muted-foreground font-mono">{r.name}</p>
                         <p className="text-[10px] text-muted-foreground mt-0.5">{r.permissions?.length ?? 0} permissions</p>
@@ -455,7 +455,7 @@ export default function SettingsPage() {
                         <p className="text-xs text-muted-foreground">Toggle which sections this role can access</p>
                       </div>
                       <div className="flex items-center gap-2">
-                        {permSaved && <span className="text-xs text-emerald-600 flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" />Saved</span>}
+                        {permSaved && <span className="text-xs text-emerald-400 flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" />Saved</span>}
                         <Button size="sm" disabled={permSaving} className="h-7 text-xs gap-1" onClick={handleSavePermissions}>
                           {permSaving ? <><RefreshCw className="w-3 h-3 animate-spin" />Saving...</> : "Save Permissions"}
                         </Button>

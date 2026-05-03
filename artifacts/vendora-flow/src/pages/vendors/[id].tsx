@@ -195,12 +195,12 @@ export default function VendorDetailPage() {
             {perf ? (
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                 {[
-                  ["On-Time Rate", `${perf.onTimeSubmissionRate}%`, "text-emerald-600"],
-                  ["Rejection Rate", `${perf.rejectionRate}%`, "text-red-500"],
-                  ["Quality Score", `${perf.qualityScore}%`, "text-blue-600"],
+                  ["On-Time Rate", `${perf.onTimeSubmissionRate}%`, "text-emerald-400"],
+                  ["Rejection Rate", `${perf.rejectionRate}%`, "text-red-400"],
+                  ["Quality Score", `${perf.qualityScore}%`, "text-blue-400"],
                   ["Total Tasks", String(perf.totalTasks), "text-foreground"],
-                  ["Completed", String(perf.completedTasks), "text-emerald-600"],
-                  ["Pending", String(perf.pendingTasks), "text-amber-600"],
+                  ["Completed", String(perf.completedTasks), "text-emerald-400"],
+                  ["Pending", String(perf.pendingTasks), "text-amber-400"],
                 ].map(([label, value, color]) => (
                   <Card key={label}>
                     <CardContent className="pt-4">

@@ -8,15 +8,15 @@ import { Plus, Search, ChevronRight, AlertTriangle, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const STATUS_COLORS: Record<string, string> = {
-  draft: "bg-slate-100 text-slate-600 border-slate-200",
-  assigned: "bg-blue-100 text-blue-700 border-blue-200",
-  in_progress: "bg-cyan-100 text-cyan-700 border-cyan-200",
-  submitted: "bg-amber-100 text-amber-700 border-amber-200",
-  ops_review: "bg-purple-100 text-purple-700 border-purple-200",
-  legal_review: "bg-violet-100 text-violet-700 border-violet-200",
-  approved: "bg-emerald-100 text-emerald-700 border-emerald-200",
-  rejected: "bg-red-100 text-red-700 border-red-200",
-  closed: "bg-slate-100 text-slate-500 border-slate-200",
+  draft: "bg-white/[0.07] text-white/45 border-white/[0.12]",
+  assigned: "bg-blue-500/15 text-blue-400 border-blue-500/25",
+  in_progress: "bg-cyan-500/15 text-cyan-400 border-cyan-500/25",
+  submitted: "bg-amber-500/15 text-amber-400 border-amber-500/25",
+  ops_review: "bg-purple-500/15 text-purple-400 border-purple-500/25",
+  legal_review: "bg-violet-500/15 text-violet-400 border-violet-500/25",
+  approved: "bg-emerald-500/15 text-emerald-400 border-emerald-500/25",
+  rejected: "bg-red-500/15 text-red-400 border-red-500/25",
+  closed: "bg-white/[0.05] text-white/30 border-white/[0.08]",
 };
 
 const PRIORITY_COLORS: Record<string, string> = {
@@ -131,7 +131,7 @@ export default function TasksPage() {
                 const isOverdue = t.dueDate && new Date(t.dueDate) < new Date() && !["approved","closed","rejected"].includes(t.status);
                 const remainHours = t.slaRemainingHours;
                 return (
-                  <tr key={t.id} className={cn("border-b border-border hover:bg-muted/20 transition-colors", t.slaBreached && "bg-red-50/30")}>
+                  <tr key={t.id} className={cn("border-b border-border hover:bg-muted/20 transition-colors", t.slaBreached && "bg-red-500/[0.06]")}>
                     <td className="px-4 py-3 text-xs font-mono text-muted-foreground">{t.taskId}</td>
                     <td className="px-4 py-3 max-w-[200px]">
                       <p className="text-sm font-medium text-foreground truncate">{t.title}</p>
@@ -153,11 +153,11 @@ export default function TasksPage() {
                     </td>
                     <td className="px-4 py-3">
                       {t.dueDate ? (
-                        <div className={cn("flex items-center gap-1 text-xs", isOverdue ? "text-red-600" : "text-muted-foreground")}>
+                        <div className={cn("flex items-center gap-1 text-xs", isOverdue ? "text-red-400" : "text-muted-foreground")}>
                           {isOverdue && <AlertTriangle className="w-3 h-3" />}
                           {new Date(t.dueDate).toLocaleDateString()}
                           {remainHours != null && remainHours > 0 && remainHours < 24 && (
-                            <span className="text-amber-600 flex items-center gap-0.5 ml-1">
+                            <span className="text-amber-400 flex items-center gap-0.5 ml-1">
                               <Clock className="w-2.5 h-2.5" />{Math.round(remainHours)}h
                             </span>
                           )}

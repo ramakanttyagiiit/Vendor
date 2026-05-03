@@ -12,9 +12,9 @@ import { cn } from "@/lib/utils";
 const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") ?? "";
 
 const ACTION_COLORS: Record<string, string> = {
-  notify: "bg-blue-100 text-blue-700",
-  reassign: "bg-amber-100 text-amber-700",
-  both: "bg-purple-100 text-purple-700",
+  notify: "bg-blue-500/15 text-blue-400",
+  reassign: "bg-amber-500/15 text-amber-400",
+  both: "bg-purple-500/15 text-purple-400",
 };
 
 interface EscalationLevel {
@@ -279,7 +279,7 @@ export default function EscalationPage() {
                           : <ChevronRight className="w-4 h-4 text-muted-foreground" />}
                       </button>
                       <span className="text-sm font-medium">{matrix.name}</span>
-                      <Badge variant="outline" className={cn("text-[10px]", matrix.isActive ? "border-emerald-300 text-emerald-700" : "border-slate-300 text-slate-500")}>
+                      <Badge variant="outline" className={cn("text-[10px]", matrix.isActive ? "border-emerald-500/30 text-emerald-400" : "border-white/15 text-white/35")}>
                         {matrix.isActive ? "Active" : "Inactive"}
                       </Badge>
                       <span className="text-xs text-muted-foreground">{matrix.levels.length} levels</span>

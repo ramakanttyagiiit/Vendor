@@ -9,18 +9,18 @@ import { Building2, Plus, Search, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const STATUS_COLORS: Record<string, string> = {
-  approved: "bg-emerald-100 text-emerald-700 border-emerald-200",
-  pending: "bg-amber-100 text-amber-700 border-amber-200",
-  rejected: "bg-red-100 text-red-700 border-red-200",
-  ops_review: "bg-blue-100 text-blue-700 border-blue-200",
-  legal_review: "bg-purple-100 text-purple-700 border-purple-200",
+  approved: "bg-emerald-500/15 text-emerald-400 border-emerald-500/25",
+  pending: "bg-amber-500/15 text-amber-400 border-amber-500/25",
+  rejected: "bg-red-500/15 text-red-400 border-red-500/25",
+  ops_review: "bg-blue-500/15 text-blue-400 border-blue-500/25",
+  legal_review: "bg-purple-500/15 text-purple-400 border-purple-500/25",
 };
 
 const CATEGORY_COLORS: Record<string, string> = {
-  preferred: "bg-indigo-100 text-indigo-700 border-indigo-200",
-  existing: "bg-cyan-100 text-cyan-700 border-cyan-200",
-  new: "bg-slate-100 text-slate-700 border-slate-200",
-  blacklisted: "bg-red-100 text-red-700 border-red-200",
+  preferred: "bg-indigo-500/15 text-indigo-400 border-indigo-500/25",
+  existing: "bg-cyan-500/15 text-cyan-400 border-cyan-500/25",
+  new: "bg-white/[0.07] text-white/50 border-white/[0.12]",
+  blacklisted: "bg-red-500/15 text-red-400 border-red-500/25",
 };
 
 export default function VendorsPage() {

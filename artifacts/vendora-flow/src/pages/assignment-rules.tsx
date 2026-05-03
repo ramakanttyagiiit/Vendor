@@ -11,9 +11,9 @@ import { cn } from "@/lib/utils";
 const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") ?? "";
 
 const RULE_COLORS: Record<string, string> = {
-  round_robin: "bg-blue-100 text-blue-700",
-  load_balanced: "bg-emerald-100 text-emerald-700",
-  skill_based: "bg-purple-100 text-purple-700",
+  round_robin: "bg-blue-500/15 text-blue-400",
+  load_balanced: "bg-emerald-500/15 text-emerald-400",
+  skill_based: "bg-purple-500/15 text-purple-400",
 };
 
 const RULE_ICONS: Record<string, string> = {
@@ -170,7 +170,7 @@ export default function AssignmentRulesPage() {
 
       <div className="p-6 space-y-4">
         {testResult && (
-          <div className={cn("p-3 rounded-lg border text-sm", testResult.assignedUserId ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-amber-50 border-amber-200 text-amber-800")}>
+          <div className={cn("p-3 rounded-lg border text-sm", testResult.assignedUserId ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400" : "bg-amber-500/10 border-amber-500/20 text-amber-400")}>
             {testResult.assignedUserId
               ? <><strong>Assigned to:</strong> {testResult.assignedUserName} (ID: {testResult.assignedUserId}) — {testResult.reason}</>
               : <>{testResult.reason}</>}
@@ -277,7 +277,7 @@ export default function AssignmentRulesPage() {
                     <span className={cn("text-[10px] px-1.5 py-0.5 rounded font-medium", RULE_COLORS[rule.ruleType] ?? "bg-slate-100 text-slate-600")}>
                       {rule.ruleType.replace("_", " ")}
                     </span>
-                    <Badge variant="outline" className={cn("text-[10px]", rule.isActive ? "border-emerald-300 text-emerald-700" : "border-slate-300 text-slate-500")}>
+                    <Badge variant="outline" className={cn("text-[10px]", rule.isActive ? "border-emerald-500/30 text-emerald-400" : "border-white/15 text-white/35")}>
                       {rule.isActive ? "Active" : "Inactive"}
                     </Badge>
                   </div>

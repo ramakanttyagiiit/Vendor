@@ -80,7 +80,7 @@ export default function FormsPage() {
                     <FileText className="w-4 h-4 text-primary shrink-0" />
                     <span className={cn(
                       "text-[10px] px-1.5 py-0.5 rounded font-medium",
-                      f.isPublished ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
+                      f.isPublished ? "bg-emerald-500/15 text-emerald-400" : "bg-amber-500/15 text-amber-400"
                     )}>
                       {f.isPublished ? "Published" : "Draft"}
                     </span>

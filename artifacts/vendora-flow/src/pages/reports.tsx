@@ -45,15 +45,15 @@ function SummaryCard({ title, value, sub, icon: Icon, color }: any) {
 }
 
 const REPORT_TYPE_OPTIONS = [
-  { value: "vendors", label: "Vendors", color: "text-indigo-700 bg-indigo-50 border-indigo-200" },
-  { value: "tasks", label: "Tasks", color: "text-blue-700 bg-blue-50 border-blue-200" },
-  { value: "audit", label: "Audit Logs", color: "text-slate-700 bg-slate-50 border-slate-200" },
+  { value: "vendors", label: "Vendors", color: "text-indigo-400 bg-indigo-500/15 border-indigo-500/25" },
+  { value: "tasks", label: "Tasks", color: "text-blue-400 bg-blue-500/15 border-blue-500/25" },
+  { value: "audit", label: "Audit Logs", color: "text-white/50 bg-white/[0.07] border-white/[0.12]" },
 ];
 
 const FREQ_LABELS: Record<string, { label: string; color: string }> = {
-  daily: { label: "Daily", color: "text-emerald-700 bg-emerald-50 border-emerald-200" },
-  weekly: { label: "Weekly", color: "text-blue-700 bg-blue-50 border-blue-200" },
-  quarterly: { label: "Quarterly", color: "text-violet-700 bg-violet-50 border-violet-200" },
+  daily: { label: "Daily", color: "text-emerald-400 bg-emerald-500/15 border-emerald-500/25" },
+  weekly: { label: "Weekly", color: "text-blue-400 bg-blue-500/15 border-blue-500/25" },
+  quarterly: { label: "Quarterly", color: "text-violet-400 bg-violet-500/15 border-violet-500/25" },
 };
 
 const DOW_LABELS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -207,10 +207,10 @@ export default function ReportsPage() {
       <div className="p-6 space-y-5">
         {/* Summary strip */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <SummaryCard title="Total Vendors" value={totalVendors} sub={`${approvedVendors} approved`} icon={Building2} color="text-indigo-600 bg-indigo-50" />
-          <SummaryCard title="Pending Onboarding" value={pendingVendors} sub="awaiting review" icon={Clock} color="text-amber-600 bg-amber-50" />
-          <SummaryCard title="Total Tasks" value={totalTasks} sub={`${completedTasks} completed`} icon={ClipboardList} color="text-blue-600 bg-blue-50" />
-          <SummaryCard title="SLA Breached" value={slaBreached} sub={`${overdueTasks} overdue`} icon={AlertTriangle} color="text-rose-600 bg-rose-50" />
+          <SummaryCard title="Total Vendors" value={totalVendors} sub={`${approvedVendors} approved`} icon={Building2} color="text-indigo-400 bg-indigo-500/15" />
+          <SummaryCard title="Pending Onboarding" value={pendingVendors} sub="awaiting review" icon={Clock} color="text-amber-400 bg-amber-500/15" />
+          <SummaryCard title="Total Tasks" value={totalTasks} sub={`${completedTasks} completed`} icon={ClipboardList} color="text-blue-400 bg-blue-500/15" />
+          <SummaryCard title="SLA Breached" value={slaBreached} sub={`${overdueTasks} overdue`} icon={AlertTriangle} color="text-rose-400 bg-rose-500/15" />
         </div>
 
         <Tabs defaultValue="vendors">
@@ -229,7 +229,7 @@ export default function ReportsPage() {
             <Card className="border-border">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="text-sm flex items-center gap-2"><FileSpreadsheet className="w-4 h-4 text-emerald-600" />Vendor Export</CardTitle>
+                  <CardTitle className="text-sm flex items-center gap-2"><FileSpreadsheet className="w-4 h-4 text-emerald-400" />Vendor Export</CardTitle>
                   <Button size="sm" className="h-7 gap-1.5 text-xs" onClick={() => handleExport("/api/reports/export/vendors", vendorFilters, "vendors")}>
                     <Download className="w-3.5 h-3.5" /> Export CSV
                   </Button>
@@ -268,7 +268,7 @@ export default function ReportsPage() {
                           <td className="px-3 py-2 font-mono text-[10px]">{v.vendorId}</td>
                           <td className="px-3 py-2 font-medium">{v.companyName}</td>
                           <td className="px-3 py-2 capitalize">{v.category}</td>
-                          <td className="px-3 py-2"><Badge variant="outline" className={cn("text-[10px]", v.approvalStatus === "approved" ? "text-emerald-700 bg-emerald-50 border-emerald-200" : v.approvalStatus === "rejected" ? "text-rose-700 bg-rose-50 border-rose-200" : "text-amber-700 bg-amber-50 border-amber-200")}>{v.approvalStatus}</Badge></td>
+                          <td className="px-3 py-2"><Badge variant="outline" className={cn("text-[10px]", v.approvalStatus === "approved" ? "text-emerald-400 bg-emerald-500/15 border-emerald-500/25" : v.approvalStatus === "rejected" ? "text-rose-400 bg-rose-500/15 border-rose-500/25" : "text-amber-400 bg-amber-500/15 border-amber-500/25")}>{v.approvalStatus}</Badge></td>
                           <td className="px-3 py-2">{v.contactPerson}</td>
                           <td className="px-3 py-2 text-muted-foreground">{v.email}</td>
                           <td className="px-3 py-2 text-muted-foreground">{v.createdAt ? new Date(v.createdAt).toLocaleDateString() : "—"}</td>
@@ -288,7 +288,7 @@ export default function ReportsPage() {
             <Card className="border-border">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="text-sm flex items-center gap-2"><FileSpreadsheet className="w-4 h-4 text-blue-600" />Task Export</CardTitle>
+                  <CardTitle className="text-sm flex items-center gap-2"><FileSpreadsheet className="w-4 h-4 text-blue-400" />Task Export</CardTitle>
                   <Button size="sm" className="h-7 gap-1.5 text-xs" onClick={() => handleExport("/api/reports/export/tasks", taskFilters, "tasks")}>
                     <Download className="w-3.5 h-3.5" /> Export CSV
                   </Button>
@@ -323,8 +323,8 @@ export default function ReportsPage() {
                           <td className="px-3 py-2 font-mono text-[10px]">{t.taskId}</td>
                           <td className="px-3 py-2 font-medium max-w-48 truncate">{t.title}</td>
                           <td className="px-3 py-2 capitalize">{t.status?.replace(/_/g, " ")}</td>
-                          <td className="px-3 py-2"><Badge variant="outline" className={cn("text-[10px]", t.priority === "critical" ? "text-rose-700 bg-rose-50 border-rose-200" : t.priority === "high" ? "text-orange-700 bg-orange-50 border-orange-200" : t.priority === "medium" ? "text-amber-700 bg-amber-50 border-amber-200" : "text-slate-600 bg-slate-50 border-slate-200")}>{t.priority}</Badge></td>
-                          <td className="px-3 py-2">{t.slaBreached ? <span className="text-rose-600 font-medium">Breached</span> : <span className="text-emerald-600">OK</span>}</td>
+                          <td className="px-3 py-2"><Badge variant="outline" className={cn("text-[10px]", t.priority === "critical" ? "text-rose-400 bg-rose-500/15 border-rose-500/25" : t.priority === "high" ? "text-orange-400 bg-orange-500/15 border-orange-500/25" : t.priority === "medium" ? "text-amber-400 bg-amber-500/15 border-amber-500/25" : "text-white/40 bg-white/[0.06] border-white/[0.10]")}>{t.priority}</Badge></td>
+                          <td className="px-3 py-2">{t.slaBreached ? <span className="text-rose-400 font-medium">Breached</span> : <span className="text-emerald-400">OK</span>}</td>
                           <td className="px-3 py-2 text-muted-foreground">{t.dueDate ? new Date(t.dueDate).toLocaleDateString() : "—"}</td>
                           <td className="px-3 py-2 text-muted-foreground">{t.createdAt ? new Date(t.createdAt).toLocaleDateString() : "—"}</td>
                         </tr>
@@ -343,7 +343,7 @@ export default function ReportsPage() {
             <Card className="border-border">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="text-sm flex items-center gap-2"><FileSpreadsheet className="w-4 h-4 text-slate-600" />Audit Log Export</CardTitle>
+                  <CardTitle className="text-sm flex items-center gap-2"><FileSpreadsheet className="w-4 h-4 text-white/40" />Audit Log Export</CardTitle>
                   <Button size="sm" className="h-7 gap-1.5 text-xs" onClick={() => handleExport("/api/reports/export/audit", auditFilters, "audit")}>
                     <Download className="w-3.5 h-3.5" /> Export CSV
                   </Button>
@@ -411,7 +411,7 @@ export default function ReportsPage() {
               ) : (
                 <div className="space-y-2">
                   {schedules.map(s => {
-                    const freqCfg = FREQ_LABELS[s.frequency] ?? { label: s.frequency, color: "text-slate-600 bg-slate-50 border-slate-200" };
+                    const freqCfg = FREQ_LABELS[s.frequency] ?? { label: s.frequency, color: "text-white/45 bg-white/[0.07] border-white/[0.12]" };
                     const isRunning = runningId === s.id;
                     const result = runResult?.id === s.id ? runResult : null;
                     return (
@@ -422,12 +422,12 @@ export default function ReportsPage() {
                               <div className="flex items-center gap-2 flex-wrap">
                                 <p className="font-medium text-sm">{s.name}</p>
                                 <Badge variant="outline" className={cn("text-[10px]", freqCfg.color)}>{freqCfg.label}</Badge>
-                                {!s.isActive && <Badge variant="outline" className="text-[10px] text-slate-500">Paused</Badge>}
+                                {!s.isActive && <Badge variant="outline" className="text-[10px] text-white/35">Paused</Badge>}
                               </div>
                               <div className="flex flex-wrap gap-1 mt-1.5">
                                 {(s.reportTypes || []).map((t: string) => {
                                   const opt = REPORT_TYPE_OPTIONS.find(o => o.value === t);
-                                  return <span key={t} className={cn("text-[10px] px-1.5 py-0.5 rounded border", opt?.color ?? "text-slate-600 bg-slate-50 border-slate-200")}>{opt?.label ?? t}</span>;
+                                  return <span key={t} className={cn("text-[10px] px-1.5 py-0.5 rounded border", opt?.color ?? "text-white/45 bg-white/[0.07] border-white/[0.12]")}>{opt?.label ?? t}</span>;
                                 })}
                               </div>
                               <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
@@ -436,7 +436,7 @@ export default function ReportsPage() {
                                 {s.lastRunAt && <span className="flex items-center gap-1"><CheckCircle2 className="w-3 h-3 text-emerald-500" />Last: {new Date(s.lastRunAt).toLocaleString()}</span>}
                               </div>
                               {result && (
-                                <p className="text-xs text-emerald-600 mt-1 flex items-center gap-1">
+                                <p className="text-xs text-emerald-400 mt-1 flex items-center gap-1">
                                   <CheckCircle2 className="w-3 h-3" />{result.msg}
                                 </p>
                               )}
@@ -473,7 +473,7 @@ export default function ReportsPage() {
               <Card className="border-border">
                 <CardHeader className="pb-3">
                   <div className="flex items-center justify-between">
-                    <CardTitle className="text-sm flex items-center gap-2"><BarChart3 className="w-4 h-4 text-amber-600" />Power BI Report</CardTitle>
+                    <CardTitle className="text-sm flex items-center gap-2"><BarChart3 className="w-4 h-4 text-amber-400" />Power BI Report</CardTitle>
                     {powerbiEmbedUrl && (
                       <a href={powerbiEmbedUrl} target="_blank" rel="noopener noreferrer">
                         <Button size="sm" variant="outline" className="h-7 gap-1.5 text-xs"><ExternalLink className="w-3.5 h-3.5" /> Open in Power BI</Button>

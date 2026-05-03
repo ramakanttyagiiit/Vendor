@@ -21,27 +21,27 @@ import { cn } from "@/lib/utils";
 const BASE_URL = import.meta.env.BASE_URL?.replace(/\/$/, "") ?? "";
 
 const STATUS_CONFIG: Record<string, { label: string; icon: any; cls: string }> = {
-  active: { label: "Active", icon: CheckCircle2, cls: "text-emerald-600 bg-emerald-50 border-emerald-200" },
-  inactive: { label: "Inactive", icon: XCircle, cls: "text-slate-500 bg-slate-50 border-slate-200" },
-  invited: { label: "Invited", icon: Clock, cls: "text-amber-600 bg-amber-50 border-amber-200" },
+  active: { label: "Active", icon: CheckCircle2, cls: "text-emerald-400 bg-emerald-500/15 border-emerald-500/25" },
+  inactive: { label: "Inactive", icon: XCircle, cls: "text-white/40 bg-white/[0.06] border-white/[0.12]" },
+  invited: { label: "Invited", icon: Clock, cls: "text-amber-400 bg-amber-500/15 border-amber-500/25" },
 };
 
 const DEFAULT_ROLE_COLORS: Record<string, string> = {
-  super_admin: "text-purple-700 bg-purple-50 border-purple-200",
-  ops_team: "text-blue-700 bg-blue-50 border-blue-200",
-  legal: "text-indigo-700 bg-indigo-50 border-indigo-200",
-  finance: "text-emerald-700 bg-emerald-50 border-emerald-200",
-  security: "text-rose-700 bg-rose-50 border-rose-200",
-  it: "text-cyan-700 bg-cyan-50 border-cyan-200",
-  viewer: "text-slate-600 bg-slate-50 border-slate-200",
+  super_admin: "text-purple-400 bg-purple-500/15 border-purple-500/25",
+  ops_team: "text-blue-400 bg-blue-500/15 border-blue-500/25",
+  legal: "text-indigo-400 bg-indigo-500/15 border-indigo-500/25",
+  finance: "text-emerald-400 bg-emerald-500/15 border-emerald-500/25",
+  security: "text-rose-400 bg-rose-500/15 border-rose-500/25",
+  it: "text-cyan-400 bg-cyan-500/15 border-cyan-500/25",
+  viewer: "text-white/40 bg-white/[0.06] border-white/[0.12]",
 };
 
 const ROLE_COLOR_CYCLE = [
-  "text-violet-700 bg-violet-50 border-violet-200",
-  "text-teal-700 bg-teal-50 border-teal-200",
-  "text-orange-700 bg-orange-50 border-orange-200",
-  "text-pink-700 bg-pink-50 border-pink-200",
-  "text-lime-700 bg-lime-50 border-lime-200",
+  "text-violet-400 bg-violet-500/15 border-violet-500/25",
+  "text-teal-400 bg-teal-500/15 border-teal-500/25",
+  "text-orange-400 bg-orange-500/15 border-orange-500/25",
+  "text-pink-400 bg-pink-500/15 border-pink-500/25",
+  "text-lime-400 bg-lime-500/15 border-lime-500/25",
 ];
 
 function getRoleColor(role: string, index: number): string {
@@ -176,10 +176,10 @@ export default function UsersPage() {
         {/* Summary cards */}
         <div className="grid grid-cols-4 gap-3">
           {[
-            { label: "Total Users", value: meta?.total ?? 0, icon: User, color: "text-indigo-600 bg-indigo-50" },
-            { label: "Active", value: users.filter((u: any) => u.status === "active").length, icon: CheckCircle2, color: "text-emerald-600 bg-emerald-50" },
-            { label: "Invited", value: users.filter((u: any) => u.status === "invited").length, icon: Mail, color: "text-amber-600 bg-amber-50" },
-            { label: "Departments", value: deptList.length, icon: Building2, color: "text-blue-600 bg-blue-50" },
+            { label: "Total Users", value: meta?.total ?? 0, icon: User, color: "text-indigo-400 bg-indigo-500/15" },
+            { label: "Active", value: users.filter((u: any) => u.status === "active").length, icon: CheckCircle2, color: "text-emerald-400 bg-emerald-500/15" },
+            { label: "Invited", value: users.filter((u: any) => u.status === "invited").length, icon: Mail, color: "text-amber-400 bg-amber-500/15" },
+            { label: "Departments", value: deptList.length, icon: Building2, color: "text-blue-400 bg-blue-500/15" },
           ].map(stat => (
             <Card key={stat.label} className="border-border">
               <CardContent className="px-4 py-3 flex items-center gap-3">

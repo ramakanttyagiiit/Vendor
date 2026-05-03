@@ -17,15 +17,15 @@ import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/lib/auth";
 
 const STATUS_COLORS: Record<string, string> = {
-  draft: "bg-slate-100 text-slate-600",
-  assigned: "bg-blue-100 text-blue-700",
-  in_progress: "bg-cyan-100 text-cyan-700",
-  submitted: "bg-amber-100 text-amber-700",
-  ops_review: "bg-purple-100 text-purple-700",
-  legal_review: "bg-violet-100 text-violet-700",
-  approved: "bg-emerald-100 text-emerald-700",
-  rejected: "bg-red-100 text-red-700",
-  closed: "bg-slate-100 text-slate-500",
+  draft: "bg-white/[0.07] text-white/45",
+  assigned: "bg-blue-500/15 text-blue-400",
+  in_progress: "bg-cyan-500/15 text-cyan-400",
+  submitted: "bg-amber-500/15 text-amber-400",
+  ops_review: "bg-purple-500/15 text-purple-400",
+  legal_review: "bg-violet-500/15 text-violet-400",
+  approved: "bg-emerald-500/15 text-emerald-400",
+  rejected: "bg-red-500/15 text-red-400",
+  closed: "bg-white/[0.05] text-white/30",
 };
 
 const APPROVABLE = ["submitted", "ops_review", "legal_review"];
@@ -103,10 +103,10 @@ export default function TaskDetailPage() {
           <span className={cn("px-2.5 py-1 rounded text-xs font-semibold capitalize", STATUS_COLORS[task.status] ?? "bg-slate-100 text-slate-700")}>
             {task.status.replace("_", " ")}
           </span>
-          <span className={cn("text-xs capitalize font-medium", { low: "text-slate-500", medium: "text-amber-500", high: "text-orange-500", critical: "text-red-600" }[task.priority])}>
+          <span className={cn("text-xs capitalize font-medium", { low: "text-white/35", medium: "text-amber-400", high: "text-orange-400", critical: "text-red-400" }[task.priority])}>
             {task.priority} priority
           </span>
-          {task.slaBreached && <span className="text-xs text-red-600 font-medium bg-red-100 px-2 py-0.5 rounded">SLA Breached</span>}
+          {task.slaBreached && <span className="text-xs text-red-400 font-medium bg-red-500/15 px-2 py-0.5 rounded">SLA Breached</span>}
           {task.dueDate && <span className="text-xs text-muted-foreground">Due: {new Date(task.dueDate).toLocaleDateString()}</span>}
         </div>
 
@@ -127,9 +127,9 @@ export default function TaskDetailPage() {
         </div>
 
         {task.rejectionReason && (
-          <div className="bg-red-50 border border-red-200 rounded px-3 py-2">
-            <p className="text-xs text-red-700 font-medium">Rejection reason:</p>
-            <p className="text-sm text-red-600 mt-0.5">{task.rejectionReason}</p>
+          <div className="bg-red-500/10 border border-red-500/20 rounded px-3 py-2">
+            <p className="text-xs text-red-400 font-medium">Rejection reason:</p>
+            <p className="text-sm text-red-400/80 mt-0.5">{task.rejectionReason}</p>
           </div>
         )}
 
