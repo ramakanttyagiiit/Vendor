@@ -41,6 +41,79 @@ function buildExportUrl(path: string, params: Record<string, string>) {
   return `${BASE_URL}${path}${qs ? "?" + qs : ""}`;
 }
 
+type ExportCol = { key: string; label: string; format?: (v: any) => string };
+
+function exportTableCSV(rows: any[], cols: ExportCol[], filename: string) {
+  const header = cols.map(c => `"${c.label}"`).join(",");
+  const body = rows.map(row =>
+    cols.map(c => {
+      const raw = row[c.key] ?? "";
+      const val = c.format ? c.format(raw) : String(raw);
+      return `"${val.replace(/"/g, '""')}"`;
+    }).join(",")
+  ).join("\n");
+  const blob = new Blob(["\uFEFF" + header + "\n" + body], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${filename}_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function exportTableExcel(rows: any[], cols: ExportCol[], filename: string) {
+  const head = cols.map(c => `<th style="background:#1e2030;color:#a0aec0;font-weight:600">${c.label}</th>`).join("");
+  const body = rows.map(row =>
+    `<tr>${cols.map(c => {
+      const raw = row[c.key] ?? "";
+      const val = c.format ? c.format(raw) : String(raw);
+      return `<td>${val}</td>`;
+    }).join("")}</tr>`
+  ).join("");
+  const html = `<html><head><meta charset="utf-8"/></head><body><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></body></html>`;
+  const blob = new Blob([html], { type: "application/vnd.ms-excel;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${filename}_${new Date().toISOString().slice(0, 10)}.xls`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+const VENDOR_EXPORT_COLS: ExportCol[] = [
+  { key: "vendorId", label: "Vendor ID" },
+  { key: "companyName", label: "Company Name" },
+  { key: "category", label: "Category" },
+  { key: "approvalStatus", label: "Status" },
+  { key: "contactPerson", label: "Contact Person" },
+  { key: "email", label: "Email" },
+  { key: "phone", label: "Phone" },
+  { key: "country", label: "Country" },
+  { key: "address", label: "Address" },
+  { key: "createdAt", label: "Created At", format: (v) => v ? new Date(v).toLocaleDateString() : "" },
+];
+
+const TASK_EXPORT_COLS: ExportCol[] = [
+  { key: "taskId", label: "Task ID" },
+  { key: "title", label: "Title" },
+  { key: "description", label: "Description" },
+  { key: "status", label: "Status", format: (v) => v?.replace(/_/g, " ") ?? "" },
+  { key: "priority", label: "Priority" },
+  { key: "slaBreached", label: "SLA Breached", format: (v) => v ? "Yes" : "No" },
+  { key: "dueDate", label: "Due Date", format: (v) => v ? new Date(v).toLocaleDateString() : "" },
+  { key: "createdAt", label: "Created At", format: (v) => v ? new Date(v).toLocaleDateString() : "" },
+];
+
+const AUDIT_EXPORT_COLS: ExportCol[] = [
+  { key: "id", label: "ID" },
+  { key: "entityType", label: "Entity Type" },
+  { key: "entityId", label: "Entity ID" },
+  { key: "action", label: "Action" },
+  { key: "description", label: "Description" },
+  { key: "userName", label: "User" },
+  { key: "createdAt", label: "Timestamp", format: (v) => v ? new Date(v).toLocaleString() : "" },
+];
+
 function SummaryCard({ title, value, sub, icon: Icon, color }: any) {
   return (
     <Card className="border-border">
@@ -120,6 +193,13 @@ export default function ReportsPage() {
     if (taskFilters.priority && t.priority !== taskFilters.priority) return false;
     if (taskFilters.date_from && t.createdAt && new Date(t.createdAt) < new Date(taskFilters.date_from)) return false;
     if (taskFilters.date_to && t.createdAt && new Date(t.createdAt) > new Date(taskFilters.date_to)) return false;
+    return true;
+  });
+
+  const filteredAuditLogs = auditLogs.filter((l: any) => {
+    if (auditFilters.entity_type && l.entityType !== auditFilters.entity_type) return false;
+    if (auditFilters.date_from && l.createdAt && new Date(l.createdAt) < new Date(auditFilters.date_from)) return false;
+    if (auditFilters.date_to && l.createdAt && new Date(l.createdAt) > new Date(auditFilters.date_to)) return false;
     return true;
   });
 
@@ -288,10 +368,33 @@ export default function ReportsPage() {
             <Card className="border-border">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="text-sm flex items-center gap-2"><FileSpreadsheet className="w-4 h-4 text-emerald-400" />Vendor Export</CardTitle>
-                  <Button size="sm" className="h-7 gap-1.5 text-xs" onClick={() => handleExport("/api/reports/export/vendors", vendorFilters, "vendors")}>
-                    <Download className="w-3.5 h-3.5" /> Export CSV
-                  </Button>
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+                    Vendor Export
+                    {filteredVendors.length > 0 && (
+                      <span className="text-[10px] font-normal text-muted-foreground bg-muted/40 px-1.5 py-0.5 rounded-full">
+                        {filteredVendors.length} records
+                      </span>
+                    )}
+                  </CardTitle>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      size="sm" variant="outline"
+                      className="h-7 gap-1.5 text-xs"
+                      disabled={filteredVendors.length === 0}
+                      onClick={() => exportTableCSV(filteredVendors, VENDOR_EXPORT_COLS, "vendors")}
+                    >
+                      <FileDown className="w-3.5 h-3.5" /> CSV
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="h-7 gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                      disabled={filteredVendors.length === 0}
+                      onClick={() => exportTableExcel(filteredVendors, VENDOR_EXPORT_COLS, "vendors")}
+                    >
+                      <FileSpreadsheet className="w-3.5 h-3.5" /> Excel
+                    </Button>
+                  </div>
                 </div>
               </CardHeader>
               <CardContent>
@@ -336,7 +439,7 @@ export default function ReportsPage() {
                       {filteredVendors.length === 0 && <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">{vendors.length === 0 ? "Loading..." : "No vendors match the selected filters"}</td></tr>}
                     </tbody>
                   </table>
-                  {vendors.length > 20 && <p className="text-center text-xs text-muted-foreground py-2 border-t border-border">Showing 20 of {vendors.length} — export CSV for full data</p>}
+                  {filteredVendors.length > 20 && <p className="text-center text-xs text-muted-foreground py-2 border-t border-border">Showing 20 of {filteredVendors.length} — use CSV or Excel export for all rows</p>}
                 </div>
               </CardContent>
             </Card>
@@ -347,10 +450,33 @@ export default function ReportsPage() {
             <Card className="border-border">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="text-sm flex items-center gap-2"><FileSpreadsheet className="w-4 h-4 text-blue-400" />Task Export</CardTitle>
-                  <Button size="sm" className="h-7 gap-1.5 text-xs" onClick={() => handleExport("/api/reports/export/tasks", taskFilters, "tasks")}>
-                    <Download className="w-3.5 h-3.5" /> Export CSV
-                  </Button>
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <FileSpreadsheet className="w-4 h-4 text-blue-400" />
+                    Task Export
+                    {filteredTasks.length > 0 && (
+                      <span className="text-[10px] font-normal text-muted-foreground bg-muted/40 px-1.5 py-0.5 rounded-full">
+                        {filteredTasks.length} records
+                      </span>
+                    )}
+                  </CardTitle>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      size="sm" variant="outline"
+                      className="h-7 gap-1.5 text-xs"
+                      disabled={filteredTasks.length === 0}
+                      onClick={() => exportTableCSV(filteredTasks, TASK_EXPORT_COLS, "tasks")}
+                    >
+                      <FileDown className="w-3.5 h-3.5" /> CSV
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="h-7 gap-1.5 text-xs bg-blue-600 hover:bg-blue-700 text-white"
+                      disabled={filteredTasks.length === 0}
+                      onClick={() => exportTableExcel(filteredTasks, TASK_EXPORT_COLS, "tasks")}
+                    >
+                      <FileSpreadsheet className="w-3.5 h-3.5" /> Excel
+                    </Button>
+                  </div>
                 </div>
               </CardHeader>
               <CardContent>
@@ -391,7 +517,7 @@ export default function ReportsPage() {
                       {filteredTasks.length === 0 && <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">{tasks.length === 0 ? "Loading..." : "No tasks match the selected filters"}</td></tr>}
                     </tbody>
                   </table>
-                  {tasks.length > 20 && <p className="text-center text-xs text-muted-foreground py-2 border-t border-border">Showing 20 of {tasks.length} — export CSV for full data</p>}
+                  {filteredTasks.length > 20 && <p className="text-center text-xs text-muted-foreground py-2 border-t border-border">Showing 20 of {filteredTasks.length} — use CSV or Excel export for all rows</p>}
                 </div>
               </CardContent>
             </Card>
@@ -402,10 +528,33 @@ export default function ReportsPage() {
             <Card className="border-border">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="text-sm flex items-center gap-2"><FileSpreadsheet className="w-4 h-4 text-white/40" />Audit Log Export</CardTitle>
-                  <Button size="sm" className="h-7 gap-1.5 text-xs" onClick={() => handleExport("/api/reports/export/audit", auditFilters, "audit")}>
-                    <Download className="w-3.5 h-3.5" /> Export CSV
-                  </Button>
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <FileSpreadsheet className="w-4 h-4 text-white/40" />
+                    Audit Log Export
+                    {filteredAuditLogs.length > 0 && (
+                      <span className="text-[10px] font-normal text-muted-foreground bg-muted/40 px-1.5 py-0.5 rounded-full">
+                        {filteredAuditLogs.length} records
+                      </span>
+                    )}
+                  </CardTitle>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      size="sm" variant="outline"
+                      className="h-7 gap-1.5 text-xs"
+                      disabled={filteredAuditLogs.length === 0}
+                      onClick={() => exportTableCSV(filteredAuditLogs, AUDIT_EXPORT_COLS, "audit_log")}
+                    >
+                      <FileDown className="w-3.5 h-3.5" /> CSV
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="h-7 gap-1.5 text-xs"
+                      disabled={filteredAuditLogs.length === 0}
+                      onClick={() => exportTableExcel(filteredAuditLogs, AUDIT_EXPORT_COLS, "audit_log")}
+                    >
+                      <FileSpreadsheet className="w-3.5 h-3.5" /> Excel
+                    </Button>
+                  </div>
                 </div>
               </CardHeader>
               <CardContent>
@@ -424,7 +573,7 @@ export default function ReportsPage() {
                   <table className="w-full text-xs">
                     <thead><tr className="bg-muted/30 border-b border-border">{["Entity", "Action", "Description", "User", "Time"].map(h => <th key={h} className="text-left px-3 py-2 font-medium text-muted-foreground">{h}</th>)}</tr></thead>
                     <tbody className="divide-y divide-border">
-                      {auditLogs.map((l: any) => (
+                      {filteredAuditLogs.map((l: any) => (
                         <tr key={l.id} className="hover:bg-muted/20">
                           <td className="px-3 py-2"><span className="capitalize">{l.entityType}</span><span className="text-muted-foreground ml-1">#{l.entityId}</span></td>
                           <td className="px-3 py-2"><Badge variant="outline" className="text-[10px] capitalize">{l.action}</Badge></td>
@@ -433,7 +582,7 @@ export default function ReportsPage() {
                           <td className="px-3 py-2 text-muted-foreground text-[10px]">{l.createdAt ? new Date(l.createdAt).toLocaleString() : "—"}</td>
                         </tr>
                       ))}
-                      {auditLogs.length === 0 && <tr><td colSpan={5} className="text-center py-8 text-muted-foreground">No audit logs</td></tr>}
+                      {filteredAuditLogs.length === 0 && <tr><td colSpan={5} className="text-center py-8 text-muted-foreground">{auditLogs.length === 0 ? "No audit logs" : "No logs match the selected filters"}</td></tr>}
                     </tbody>
                   </table>
                 </div>
