@@ -198,8 +198,14 @@ const SECTIONS = [
       {
         heading: "Bulk Actions on Tasks",
         steps: [
-          "Select multiple tasks using checkboxes on the Tasks list.",
-          "Use the bulk toolbar to change status, reassign, or set priority for all selected tasks.",
+          "Go to Tasks and select one or more tasks using the checkboxes on the left of each row.",
+          "A floating action bar animates up from the bottom of the screen showing the number of selected tasks.",
+          "Approve — advances each selected task one step through the approval flow (Pending Ops → Ops Review → Legal Review → Approved). Tasks already at a final state are skipped.",
+          "Priority — click to expand an inline selector with four colour-coded pills (Critical / High / Medium / Low). Click a pill to apply the priority to all selected tasks instantly.",
+          "Reassign — click to reveal a user dropdown. Select a user and click \"Assign\" to reassign all selected tasks to that person.",
+          "Close — closes all selected tasks that are in an Approved or Rejected state.",
+          "Delete — click once to reveal a confirmation step showing the count. Click \"Confirm\" to permanently delete the selected tasks.",
+          "Each action shows a spinner while in-flight. Click the × on the right of the bar to clear the selection without taking any action.",
         ],
       },
     ],
@@ -324,8 +330,16 @@ const SECTIONS = [
     bg: "bg-rose-500/10",
     content: [
       {
-        heading: "In-App Notifications",
-        body: `Notifications appear in the sidebar bell icon with an unread badge. Click a notification to mark it read. Notification types include: vendor approvals/rejections, task status changes, SLA breaches, document expiry alerts, and portal submissions.`,
+        heading: "Notification Bell Dropdown",
+        body: `A persistent bell button sits in the top-right corner of every page. When you have unread notifications, a blue badge count animates onto the button (shows up to 99+).\n\nClick the bell to open a dropdown panel showing your 12 most recent notifications. Each entry shows:\n• A colour-coded icon for the notification type (SLA warning, document expiry, approval, comment, etc.)\n• The notification title and a two-line message preview\n• A relative timestamp ("2m ago", "3h ago", "1d ago")\n• A blue dot indicator on unread items\n\nClick any row to mark it as read. Use "All read" in the panel header to mark every notification read at once. Click "View all notifications →" at the bottom to open the full Notifications page.\n\nPress Escape or click anywhere outside the panel to close it.`,
+      },
+      {
+        heading: "Notification Types & Icons",
+        body: `Each notification type is represented by a distinct icon and colour:\n• SLA Warning — amber clock (task approaching SLA deadline)\n• SLA Breach — red alert triangle (task has exceeded SLA)\n• Task Comment — blue speech bubble (someone commented on your task)\n• Task Assigned — violet user-check (a task was assigned to you)\n• Document Expiry — amber file warning (a vendor document is expiring soon)\n• Approved — emerald check circle (vendor or task approved)\n• Rejected — red X circle (vendor or task rejected)\n• Closed — grey lock (task or vendor closed)\n• All others — blue bell`,
+      },
+      {
+        heading: "Sidebar Badge",
+        body: `The Notifications entry in the left sidebar also shows the unread count as a blue badge — a small number pill when the sidebar is expanded, or a small dot in the top-right of the Bell icon when the sidebar is collapsed. Both the sidebar badge and the bell button share the same live count, updated every 30 seconds.`,
       },
       {
         heading: "Real-Time Notification Toasts",
@@ -336,13 +350,14 @@ const SECTIONS = [
         body: `The following actions generate in-app notifications:\n• Vendor approved or rejected — all users with ops_team, legal, finance, or super_admin roles are notified.\n• Task comment added — the task's assignee is notified.\n• Document expiry — all users receive a notification per expiring document (from the daily scheduler or manual check).\n• Portal submission — the portal link creator receives a notification.\n• SLA breach — the task assignee and escalation targets are notified.`,
       },
       {
-        heading: "Document Expiry Check",
+        heading: "Full Notifications Page",
         steps: [
-          "Go to Notifications in the sidebar.",
-          "Use the Document Expiry Check panel at the top.",
-          "Select a look-ahead window (7, 14, 30, 60, or 90 days).",
-          `Click "Run Expiry Check". The system scans all vendor documents and creates in-app notifications for each expiring document.`,
-          "If Slack, Teams, or email is configured, alerts are also dispatched to those channels.",
+          "Go to Notifications in the sidebar (or click \"View all notifications →\" in the bell dropdown).",
+          "The page lists all notifications in reverse-chronological order.",
+          "Click any unread row to mark it read. Click \"Mark All Read\" (top-right) to clear the badge entirely.",
+          "Use the Document Expiry Check panel at the top to manually scan all vendor documents for upcoming expirations.",
+          "Select a look-ahead window (7, 14, 30, 60, or 90 days) and click \"Run Expiry Check\".",
+          "If Slack, Teams, or email is configured, expiry alerts are also dispatched to those channels.",
           "This check also runs automatically every 24 hours via the background scheduler.",
         ],
       },
