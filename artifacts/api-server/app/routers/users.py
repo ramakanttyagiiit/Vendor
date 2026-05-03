@@ -21,6 +21,28 @@ def get_me(
     return _build_user_out(current_user, dept_map.get(current_user.department_id))
 
 
+@router.get("/me/activity")
+def get_my_activity(
+    limit: int = Query(25, ge=1, le=100),
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    logs = db.query(models.AuditLog).filter(
+        models.AuditLog.user_id == current_user.id
+    ).order_by(models.AuditLog.created_at.desc()).limit(limit).all()
+    return [
+        {
+            "id": l.id,
+            "entityType": l.entity_type,
+            "action": l.action,
+            "description": l.description,
+            "ipAddress": l.ip_address,
+            "createdAt": l.created_at.isoformat() if l.created_at else None,
+        }
+        for l in logs
+    ]
+
+
 @router.get("/me/preferences", response_model=schemas.DigestPreferencesOut)
 def get_my_preferences(current_user: models.User = Depends(get_current_user)):
     return {

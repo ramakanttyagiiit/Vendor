@@ -3,6 +3,8 @@ import { Layout, PageHeader } from "@/components/layout";
 import {
   User, Mail, Shield, Building2, Bell, CheckCircle2,
   Loader2, Save, Clock, CalendarDays, Pencil, X,
+  LogIn, LogOut, Plus, Trash2, Key, UserPlus, Activity,
+  FileText, Building, ListChecks, Settings, RefreshCw,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -60,6 +62,10 @@ export default function ProfilePage() {
   const [nameSaved, setNameSaved] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
 
+  // Activity log
+  const [activity, setActivity] = useState<any[]>([]);
+  const [activityLoading, setActivityLoading] = useState(true);
+
   // Digest prefs
   const [prefs, setPrefs] = useState<{ digestFrequency: string; digestDayOfWeek: number | null; digestLastSent: string | null }>({
     digestFrequency: "none",
@@ -78,6 +84,10 @@ export default function ProfilePage() {
       .then(d => setPrefs({ digestFrequency: d.digestFrequency ?? "none", digestDayOfWeek: d.digestDayOfWeek ?? 0, digestLastSent: d.digestLastSent ?? null }))
       .catch(() => {})
       .finally(() => setLoading(false));
+    apiFetch("/users/me/activity?limit=25")
+      .then(d => setActivity(Array.isArray(d) ? d : []))
+      .catch(() => {})
+      .finally(() => setActivityLoading(false));
   }, []);
 
   useEffect(() => {
@@ -325,7 +335,81 @@ export default function ProfilePage() {
           </CardContent>
         </Card>
 
+        {/* Activity Log card */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-semibold flex items-center justify-between">
+              <span className="flex items-center gap-2">
+                <Activity className="w-4 h-4 text-primary" /> My Activity
+              </span>
+              {activityLoading && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-0 pb-0">
+            {!activityLoading && activity.length === 0 && (
+              <p className="text-sm text-muted-foreground text-center py-6 px-4">No activity recorded yet.</p>
+            )}
+            {activity.length > 0 && (
+              <div className="divide-y divide-border">
+                {activity.map((entry, i) => {
+                  const cfg = ACTION_CONFIG[entry.action] ?? ACTION_CONFIG._default;
+                  const Icon = cfg.icon;
+                  const entityCfg = ENTITY_CONFIG[entry.entityType] ?? ENTITY_CONFIG._default;
+                  const EntityIcon = entityCfg.icon;
+                  return (
+                    <div key={entry.id ?? i} className="flex items-start gap-3 px-4 py-3 hover:bg-muted/10 transition-colors">
+                      <div className={cn("w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5", cfg.bg)}>
+                        <Icon className={cn("w-3.5 h-3.5", cfg.color)} />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm text-foreground leading-snug">{entry.description}</p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className={cn("inline-flex items-center gap-1 text-[10px] border rounded px-1.5 py-0.5 font-medium", entityCfg.cls)}>
+                            <EntityIcon className="w-2.5 h-2.5" />
+                            {entry.entityType.replace(/_/g, " ")}
+                          </span>
+                          {entry.ipAddress && (
+                            <span className="text-[10px] text-muted-foreground/50">{entry.ipAddress}</span>
+                          )}
+                        </div>
+                      </div>
+                      <span className="text-[10px] text-muted-foreground/60 shrink-0 mt-1">
+                        {entry.createdAt ? relativeTime(entry.createdAt) : ""}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
       </div>
     </Layout>
   );
 }
+
+/* ── Action & entity icon maps ─────────────────────────────────────────────── */
+const ACTION_CONFIG: Record<string, { icon: any; color: string; bg: string }> = {
+  login:            { icon: LogIn,       color: "text-blue-400",    bg: "bg-blue-500/15"    },
+  logout:           { icon: LogOut,      color: "text-slate-400",   bg: "bg-slate-500/10"   },
+  created:          { icon: Plus,        color: "text-emerald-400", bg: "bg-emerald-500/15" },
+  updated:          { icon: Pencil,      color: "text-amber-400",   bg: "bg-amber-500/15"   },
+  deleted:          { icon: Trash2,      color: "text-red-400",     bg: "bg-red-500/15"     },
+  invited:          { icon: UserPlus,    color: "text-indigo-400",  bg: "bg-indigo-500/15"  },
+  password_changed: { icon: Key,         color: "text-purple-400",  bg: "bg-purple-500/15"  },
+  published:        { icon: CheckCircle2,color: "text-emerald-400", bg: "bg-emerald-500/15" },
+  run:              { icon: RefreshCw,   color: "text-cyan-400",    bg: "bg-cyan-500/15"    },
+  _default:         { icon: Activity,    color: "text-muted-foreground", bg: "bg-muted/40"  },
+};
+
+const ENTITY_CONFIG: Record<string, { icon: any; cls: string }> = {
+  user:              { icon: User,        cls: "text-blue-400 bg-blue-500/10 border-blue-500/20"     },
+  vendor:            { icon: Building,    cls: "text-violet-400 bg-violet-500/10 border-violet-500/20" },
+  task:              { icon: ListChecks,  cls: "text-amber-400 bg-amber-500/10 border-amber-500/20"  },
+  form:              { icon: FileText,    cls: "text-cyan-400 bg-cyan-500/10 border-cyan-500/20"     },
+  settings:          { icon: Settings,    cls: "text-slate-400 bg-slate-500/10 border-slate-500/20"  },
+  report_schedule:   { icon: CalendarDays,cls: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20" },
+  _default:          { icon: Activity,    cls: "text-muted-foreground bg-muted/30 border-border"     },
+};
+
