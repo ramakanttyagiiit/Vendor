@@ -12,6 +12,7 @@ from .routers import (
     notifications, audit, settings, dashboard, reports,
     roles, report_schedules, ocr, escalation,
     assignment_rules, workflow_templates,
+    analytics, saved_views, vendor_portal,
 )
 from .auth import hash_password
 
@@ -230,6 +231,9 @@ app.include_router(ocr.router)
 app.include_router(escalation.router)
 app.include_router(assignment_rules.router)
 app.include_router(workflow_templates.router)
+app.include_router(analytics.router)
+app.include_router(saved_views.router)
+app.include_router(vendor_portal.router)
 
 
 @app.get("/healthz")

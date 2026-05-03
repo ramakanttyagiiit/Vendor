@@ -9,6 +9,7 @@ import {
   Users, Bell, Shield, Settings, LogOut,
   UserCog, BarChart3, AlertTriangle, GitBranch, Zap,
   PanelLeftOpen, PanelLeftClose, Search, Sun, Moon,
+  LineChart,
 } from "lucide-react";
 
 const NAV_ITEMS = [
@@ -18,6 +19,7 @@ const NAV_ITEMS = [
   { href: "/forms",              icon: FileText,        label: "Forms"         },
   { href: "/users",              icon: UserCog,         label: "User Mgmt"     },
   { href: "/departments",        icon: Users,           label: "Departments"   },
+  { href: "/analytics",          icon: LineChart,       label: "Analytics"     },
   { href: "/reports",            icon: BarChart3,       label: "Reports"       },
   { href: "/escalation",         icon: AlertTriangle,   label: "Escalation"    },
   { href: "/assignment-rules",   icon: Zap,             label: "Auto-Assign"   },

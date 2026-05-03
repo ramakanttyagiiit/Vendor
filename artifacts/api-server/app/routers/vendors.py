@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import func
@@ -144,6 +144,94 @@ def reject_vendor(
     return _to_out(vendor)
 
 
+@router.get("/expiring-documents", response_model=list)
+def list_expiring_documents(
+    days: int = Query(30, ge=1, le=365),
+    current_user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    now = datetime.now(timezone.utc)
+    cutoff = now + timedelta(days=days)
+    docs = db.query(models.VendorDocument).filter(
+        models.VendorDocument.expiry_date != None,
+        models.VendorDocument.expiry_date <= cutoff,
+        models.VendorDocument.expiry_date >= now,
+    ).order_by(models.VendorDocument.expiry_date.asc()).all()
+    result = []
+    for d in docs:
+        vendor = db.query(models.Vendor).filter(models.Vendor.id == d.vendor_id).first()
+        if not vendor:
+            continue
+        delta = d.expiry_date.replace(tzinfo=timezone.utc) - now
+        result.append(schemas.ExpiringDocumentOut(
+            id=d.id, vendorId=d.vendor_id,
+            vendorName=vendor.company_name, vendorRef=vendor.vendor_id,
+            documentType=d.document_type, fileName=d.file_name,
+            expiryDate=d.expiry_date, daysUntilExpiry=int(delta.days),
+            status=d.status,
+        ))
+    return result
+
+
+@router.post("/bulk", response_model=schemas.BulkResultOut)
+def bulk_vendor_action(
+    body: schemas.BulkVendorBody,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    vendors = db.query(models.Vendor).filter(models.Vendor.id.in_(body.ids)).all()
+    processed = 0
+    failed = 0
+    for vendor in vendors:
+        try:
+            if body.action == "delete":
+                db.delete(vendor)
+            elif body.action == "approve":
+                vendor.approval_status = "approved"
+                vendor.approval_step = "completed"
+            elif body.action == "reject":
+                vendor.approval_status = "rejected"
+            elif body.action == "set_category" and body.value:
+                vendor.category = body.value
+            processed += 1
+        except Exception:
+            failed += 1
+    db.commit()
+    return schemas.BulkResultOut(
+        processed=processed, failed=failed,
+        message=f"Bulk {body.action}: {processed} processed, {failed} failed"
+    )
+
+
+@router.get("/{id}/risk-score", response_model=schemas.VendorRiskScoreOut)
+def get_vendor_risk_score(id: int, current_user=Depends(get_current_user), db: Session = Depends(get_db)):
+    vendor = _get_or_404(db, id)
+    assignments = db.query(models.TaskVendorAssignment).filter(
+        models.TaskVendorAssignment.vendor_id == id
+    ).all()
+    task_ids = [a.task_id for a in assignments]
+    tasks = db.query(models.Task).filter(models.Task.id.in_(task_ids)).all() if task_ids else []
+    total = len(tasks)
+    rejected = sum(1 for t in tasks if t.status == "rejected")
+    breached = sum(1 for t in tasks if t.sla_breached)
+    rejection_rate = round((rejected / total * 100), 1) if total > 0 else 0.0
+    breach_rate = round((breached / total * 100), 1) if total > 0 else 0.0
+    doc_count = db.query(models.VendorDocument).filter(models.VendorDocument.vendor_id == id).count()
+    doc_completeness = round(min(100.0, doc_count * 20), 1)
+    risk_score = round(min(100.0, rejection_rate * 0.4 + breach_rate * 0.4 + (100 - doc_completeness) * 0.2), 1)
+    if risk_score < 30:
+        risk_level = "low"
+    elif risk_score < 60:
+        risk_level = "medium"
+    else:
+        risk_level = "high"
+    return schemas.VendorRiskScoreOut(
+        vendorId=id, riskScore=risk_score, riskLevel=risk_level,
+        rejectionRate=rejection_rate, slaBreachRate=breach_rate,
+        docCompleteness=doc_completeness, totalTasks=total,
+    )
+
+
 @router.get("/{id}/documents", response_model=list)
 def list_vendor_documents(id: int, current_user=Depends(get_current_user), db: Session = Depends(get_db)):
     _get_or_404(db, id)
@@ -151,7 +239,7 @@ def list_vendor_documents(id: int, current_user=Depends(get_current_user), db: S
     return [schemas.VendorDocumentOut(
         id=d.id, vendorId=d.vendor_id, documentType=d.document_type,
         fileName=d.file_name, fileUrl=d.file_url, fileSize=d.file_size,
-        status=d.status, uploadedAt=d.uploaded_at
+        status=d.status, expiryDate=d.expiry_date, uploadedAt=d.uploaded_at
     ) for d in docs]
 
 
@@ -163,12 +251,19 @@ def upload_vendor_document(
     db: Session = Depends(get_db),
 ):
     _get_or_404(db, id)
+    expiry = None
+    if body.expiryDate:
+        try:
+            expiry = datetime.fromisoformat(body.expiryDate.replace("Z", "+00:00"))
+        except ValueError:
+            pass
     doc = models.VendorDocument(
         vendor_id=id,
         document_type=body.documentType,
         file_name=body.fileName,
         file_url=body.fileUrl,
         file_size=body.fileSize,
+        expiry_date=expiry,
     )
     db.add(doc)
     db.commit()
@@ -176,7 +271,7 @@ def upload_vendor_document(
     return schemas.VendorDocumentOut(
         id=doc.id, vendorId=doc.vendor_id, documentType=doc.document_type,
         fileName=doc.file_name, fileUrl=doc.file_url, fileSize=doc.file_size,
-        status=doc.status, uploadedAt=doc.uploaded_at
+        status=doc.status, expiryDate=doc.expiry_date, uploadedAt=doc.uploaded_at
     )
 
 

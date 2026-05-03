@@ -71,6 +71,7 @@ class VendorDocument(Base):
     file_url = Column(String, nullable=False)
     file_size = Column(Integer, nullable=True)
     status = Column(String, nullable=False, default="pending")
+    expiry_date = Column(DateTime(timezone=True), nullable=True)
     uploaded_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -292,6 +293,29 @@ class TemplateStep(Base):
     depends_on = Column(JSON, nullable=False, default=list)
     assigned_role = Column(String, nullable=True)
     due_offset_days = Column(Integer, nullable=False, default=1)
+
+
+class SavedView(Base):
+    __tablename__ = "saved_views"
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    entity_type = Column(String, nullable=False)  # "vendor" | "task"
+    name = Column(String, nullable=False)
+    filters = Column(JSON, nullable=False, default=dict)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class VendorPortalToken(Base):
+    __tablename__ = "vendor_portal_tokens"
+    id = Column(Integer, primary_key=True, index=True)
+    vendor_id = Column(Integer, ForeignKey("vendors.id"), nullable=False)
+    token = Column(String, nullable=False, unique=True, index=True)
+    form_id = Column(Integer, ForeignKey("forms.id"), nullable=True)
+    message = Column(Text, nullable=True)
+    is_used = Column(Boolean, nullable=False, default=False)
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
 class ReportSchedule(Base):

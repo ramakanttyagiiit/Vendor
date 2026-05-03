@@ -196,6 +196,33 @@ def reject_task(
     return _to_out(task, db)
 
 
+@router.post("/bulk", response_model=schemas.BulkResultOut)
+def bulk_task_action(
+    body: schemas.BulkTaskBody,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    tasks = db.query(models.Task).filter(models.Task.id.in_(body.ids)).all()
+    processed = 0
+    failed = 0
+    for task in tasks:
+        try:
+            if body.action == "delete":
+                db.delete(task)
+            elif body.action == "set_priority" and body.value:
+                task.priority = body.value
+            elif body.action == "set_status" and body.value:
+                task.status = body.value
+            processed += 1
+        except Exception:
+            failed += 1
+    db.commit()
+    return schemas.BulkResultOut(
+        processed=processed, failed=failed,
+        message=f"Bulk {body.action}: {processed} processed, {failed} failed"
+    )
+
+
 @router.get("/{id}/comments", response_model=list)
 def list_task_comments(id: int, current_user=Depends(get_current_user), db: Session = Depends(get_db)):
     _get_or_404(db, id)

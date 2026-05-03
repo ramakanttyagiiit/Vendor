@@ -24,6 +24,8 @@ import SettingsPage from "@/pages/settings";
 import EscalationPage from "@/pages/escalation";
 import AssignmentRulesPage from "@/pages/assignment-rules";
 import WorkflowTemplatesPage from "@/pages/workflow-templates";
+import AnalyticsPage from "@/pages/analytics";
+import VendorPortalPage from "@/pages/vendor-portal/[token]";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -109,6 +111,12 @@ function Router() {
       <Route path="/workflow-templates">
         <RequireAuth><WorkflowTemplatesPage /></RequireAuth>
       </Route>
+
+      <Route path="/analytics">
+        <RequireAuth><AnalyticsPage /></RequireAuth>
+      </Route>
+
+      <Route path="/vendor-portal/:token" component={VendorPortalPage} />
 
       <Route path="/" component={RootRedirect} />
       <Route component={NotFound} />

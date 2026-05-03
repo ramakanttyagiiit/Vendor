@@ -153,6 +153,7 @@ class VendorDocumentOut(BaseModel):
     fileUrl: str
     fileSize: Optional[int] = None
     status: str
+    expiryDate: Optional[datetime] = None
     uploadedAt: datetime
 
     class Config:
@@ -164,6 +165,29 @@ class UploadDocumentBody(BaseModel):
     fileName: str
     fileUrl: str
     fileSize: Optional[int] = None
+    expiryDate: Optional[str] = None
+
+
+class ExpiringDocumentOut(BaseModel):
+    id: int
+    vendorId: int
+    vendorName: str
+    vendorRef: str
+    documentType: str
+    fileName: str
+    expiryDate: datetime
+    daysUntilExpiry: int
+    status: str
+
+
+class VendorRiskScoreOut(BaseModel):
+    vendorId: int
+    riskScore: float
+    riskLevel: str
+    rejectionRate: float
+    slaBreachRate: float
+    docCompleteness: float
+    totalTasks: int
 
 
 class VendorPerformance(BaseModel):
@@ -667,6 +691,66 @@ class VendorStats(BaseModel):
     blacklistedCount: int
     pendingApproval: int
     approvedThisMonth: int
+
+
+# ── BULK ACTIONS ──────────────────────────────────────────────────────────────
+
+class BulkVendorBody(BaseModel):
+    ids: List[int]
+    action: str  # "approve" | "reject" | "delete" | "set_category"
+    value: Optional[str] = None
+
+
+class BulkTaskBody(BaseModel):
+    ids: List[int]
+    action: str  # "delete" | "set_priority" | "set_status"
+    value: Optional[str] = None
+
+
+class BulkResultOut(BaseModel):
+    processed: int
+    failed: int
+    message: str
+
+
+# ── SAVED VIEWS ────────────────────────────────────────────────────────────────
+
+class SavedViewOut(BaseModel):
+    id: int
+    userId: int
+    entityType: str
+    name: str
+    filters: dict
+    createdAt: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class CreateSavedViewBody(BaseModel):
+    entityType: str
+    name: str
+    filters: dict
+
+
+# ── VENDOR PORTAL ─────────────────────────────────────────────────────────────
+
+class CreatePortalLinkBody(BaseModel):
+    formId: Optional[int] = None
+    message: Optional[str] = None
+    expiryDays: Optional[int] = 7
+
+
+class PortalSubmitBody(BaseModel):
+    contactPerson: Optional[str] = None
+    phone: Optional[str] = None
+    address: Optional[str] = None
+    pan: Optional[str] = None
+    gst: Optional[str] = None
+    bankName: Optional[str] = None
+    bankAccountNumber: Optional[str] = None
+    bankIfsc: Optional[str] = None
+    formData: Optional[dict] = None
 
 
 # ── OCR ───────────────────────────────────────────────────────────────────────
