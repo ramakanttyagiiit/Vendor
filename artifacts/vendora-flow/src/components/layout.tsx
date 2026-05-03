@@ -4,6 +4,7 @@ import { useAuthStore } from "@/lib/auth";
 import { useThemeStore } from "@/lib/theme";
 import { useLogout, useListNotifications } from "@workspace/api-client-react";
 import { GlobalSearch } from "@/components/global-search";
+import { NotificationBell } from "@/components/notification-bell";
 import { useToast } from "@/hooks/use-toast";
 import {
   LayoutDashboard, Building2, ClipboardList, FileText,
@@ -266,6 +267,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       {/* Global search overlay */}
       <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
+
+      {/* Persistent notification bell (top-right, always visible) */}
+      <NotificationBell />
     </div>
   );
 }
