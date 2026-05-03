@@ -15,7 +15,7 @@ import {
   Plus, Pencil, Trash2, Star, Shield, Quote,
   BarChart3, Palette, Wrench, Lock, CheckCircle2,
   Mail, Key, ShieldCheck, RefreshCw, AlertCircle, Send,
-  Webhook, Copy, Eye, EyeOff,
+  Webhook, Copy, Eye, EyeOff, Upload, ImageIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -322,9 +322,43 @@ export default function SettingsPage() {
               <CardContent className="space-y-4">
                 <div className="space-y-1.5"><Label className="text-xs">App Name</Label><Input value={appForm.appName ?? ""} onChange={e => setAppForm((f: any) => ({ ...f, appName: e.target.value }))} /></div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Logo URL</Label>
-                  <Input value={appForm.logoUrl ?? ""} onChange={e => setAppForm((f: any) => ({ ...f, logoUrl: e.target.value }))} placeholder="https://..." />
-                  {appForm.logoUrl && <img src={appForm.logoUrl} alt="logo preview" className="h-8 mt-1 object-contain" onError={(e: any) => e.target.style.display = "none"} />}
+                  <Label className="text-xs">Logo</Label>
+                  <div className="flex items-center gap-2">
+                    <label className={`flex items-center gap-2 border rounded-lg px-3 py-2 cursor-pointer transition-colors flex-1 ${appForm.logoUrl ? "border-primary/40 bg-primary/[0.06] hover:bg-primary/[0.10]" : "border-border hover:bg-muted/20"}`}>
+                      <ImageIcon className={`w-4 h-4 shrink-0 ${appForm.logoUrl ? "text-primary" : "text-muted-foreground"}`} />
+                      <span className="text-sm text-muted-foreground flex-1 truncate">
+                        {appForm.logoUrl ? "Change logo image…" : "Upload logo image…"}
+                      </span>
+                      <Upload className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="sr-only"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const reader = new FileReader();
+                          reader.onload = () => setAppForm((f: any) => ({ ...f, logoUrl: reader.result as string }));
+                          reader.readAsDataURL(file);
+                        }}
+                      />
+                    </label>
+                    {appForm.logoUrl && (
+                      <img
+                        src={appForm.logoUrl}
+                        alt="logo preview"
+                        className="h-10 w-10 object-contain rounded-lg border border-border bg-muted/20 p-1 shrink-0"
+                        onError={(e: any) => e.target.style.display = "none"}
+                      />
+                    )}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">Or paste a URL directly:</p>
+                  <Input
+                    value={appForm.logoUrl?.startsWith("data:") ? "" : (appForm.logoUrl ?? "")}
+                    onChange={e => setAppForm((f: any) => ({ ...f, logoUrl: e.target.value }))}
+                    placeholder="https://example.com/logo.png"
+                    className="text-xs"
+                  />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   {([["primaryColor", "Primary Color", "#6366f1"], ["accentColor", "Accent Color", "#06b6d4"]] as const).map(([k, label, def]) => (

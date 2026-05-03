@@ -99,13 +99,29 @@ export default function ReportsPage() {
   const [runResult, setRunResult] = useState<{ id: number; msg: string } | null>(null);
   const [togglingId, setTogglingId] = useState<number | null>(null);
 
-  const { data: vendorsData } = useListVendors({ page: 1, limit: 200 } as any, { query: {} as any });
-  const { data: tasksData } = useListTasks({ page: 1, limit: 200 } as any, { query: {} as any });
-  const { data: auditData } = useListAuditLogs({ page: 1, limit: 50 } as any, { query: {} as any });
+  const { data: vendorsData } = useListVendors({ page: 1, limit: 500 } as any);
+  const { data: tasksData } = useListTasks({ page: 1, limit: 500 } as any);
+  const { data: auditData } = useListAuditLogs({ page: 1, limit: 50 } as any);
 
   const vendors = vendorsData?.data ?? [];
   const tasks = tasksData?.data ?? [];
   const auditLogs = (auditData as any)?.data ?? [];
+
+  const filteredVendors = vendors.filter((v: any) => {
+    if (vendorFilters.status && v.approvalStatus !== vendorFilters.status) return false;
+    if (vendorFilters.category && v.category !== vendorFilters.category) return false;
+    if (vendorFilters.date_from && v.createdAt && new Date(v.createdAt) < new Date(vendorFilters.date_from)) return false;
+    if (vendorFilters.date_to && v.createdAt && new Date(v.createdAt) > new Date(vendorFilters.date_to)) return false;
+    return true;
+  });
+
+  const filteredTasks = tasks.filter((t: any) => {
+    if (taskFilters.status && t.status !== taskFilters.status) return false;
+    if (taskFilters.priority && t.priority !== taskFilters.priority) return false;
+    if (taskFilters.date_from && t.createdAt && new Date(t.createdAt) < new Date(taskFilters.date_from)) return false;
+    if (taskFilters.date_to && t.createdAt && new Date(t.createdAt) > new Date(taskFilters.date_to)) return false;
+    return true;
+  });
 
   const totalVendors = vendorsData?.meta?.total ?? 0;
   const approvedVendors = vendors.filter((v: any) => v.approvalStatus === "approved").length;
@@ -306,7 +322,7 @@ export default function ReportsPage() {
                   <table className="w-full text-xs">
                     <thead><tr className="bg-muted/30 border-b border-border">{["Vendor ID", "Company", "Category", "Status", "Contact", "Email", "Created"].map(h => <th key={h} className="text-left px-3 py-2 font-medium text-muted-foreground">{h}</th>)}</tr></thead>
                     <tbody className="divide-y divide-border">
-                      {vendors.slice(0, 20).map((v: any) => (
+                      {filteredVendors.slice(0, 20).map((v: any) => (
                         <tr key={v.id} className="hover:bg-muted/20">
                           <td className="px-3 py-2 font-mono text-[10px]">{v.vendorId}</td>
                           <td className="px-3 py-2 font-medium">{v.companyName}</td>
@@ -317,7 +333,7 @@ export default function ReportsPage() {
                           <td className="px-3 py-2 text-muted-foreground">{v.createdAt ? new Date(v.createdAt).toLocaleDateString() : "—"}</td>
                         </tr>
                       ))}
-                      {vendors.length === 0 && <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">No vendors found</td></tr>}
+                      {filteredVendors.length === 0 && <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">{vendors.length === 0 ? "Loading..." : "No vendors match the selected filters"}</td></tr>}
                     </tbody>
                   </table>
                   {vendors.length > 20 && <p className="text-center text-xs text-muted-foreground py-2 border-t border-border">Showing 20 of {vendors.length} — export CSV for full data</p>}
@@ -361,7 +377,7 @@ export default function ReportsPage() {
                   <table className="w-full text-xs">
                     <thead><tr className="bg-muted/30 border-b border-border">{["Task ID", "Title", "Status", "Priority", "SLA", "Due Date", "Created"].map(h => <th key={h} className="text-left px-3 py-2 font-medium text-muted-foreground">{h}</th>)}</tr></thead>
                     <tbody className="divide-y divide-border">
-                      {tasks.slice(0, 20).map((t: any) => (
+                      {filteredTasks.slice(0, 20).map((t: any) => (
                         <tr key={t.id} className="hover:bg-muted/20">
                           <td className="px-3 py-2 font-mono text-[10px]">{t.taskId}</td>
                           <td className="px-3 py-2 font-medium max-w-48 truncate">{t.title}</td>
@@ -372,7 +388,7 @@ export default function ReportsPage() {
                           <td className="px-3 py-2 text-muted-foreground">{t.createdAt ? new Date(t.createdAt).toLocaleDateString() : "—"}</td>
                         </tr>
                       ))}
-                      {tasks.length === 0 && <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">No tasks found</td></tr>}
+                      {filteredTasks.length === 0 && <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">{tasks.length === 0 ? "Loading..." : "No tasks match the selected filters"}</td></tr>}
                     </tbody>
                   </table>
                   {tasks.length > 20 && <p className="text-center text-xs text-muted-foreground py-2 border-t border-border">Showing 20 of {tasks.length} — export CSV for full data</p>}

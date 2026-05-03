@@ -254,7 +254,7 @@ export default function DashboardPage() {
   return (
     <Layout>
       {/* Top bar */}
-      <div className="flex items-center gap-4 px-6 py-3.5 border-b border-white/[0.06] sticky top-0 z-10 bg-[#0a0c12]">
+      <div className="flex items-center gap-4 pl-6 pr-16 py-3.5 border-b border-white/[0.06] sticky top-0 z-10 bg-[#0a0c12]">
         <div className="flex-1">
           <div className="flex items-center gap-1.5 text-[11px] text-white/30">
             <span>VendoraFlow</span>

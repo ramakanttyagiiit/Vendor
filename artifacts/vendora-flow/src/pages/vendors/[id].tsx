@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import {
   ArrowLeft, CheckCircle2, XCircle, FileText, TrendingUp,
   ShieldAlert, AlertTriangle, Copy, ExternalLink, Link2,
-  CalendarClock, Trash2, History, UserCheck, Clock, ChevronDown,
+  CalendarClock, Trash2, History, UserCheck, Clock, ChevronDown, Upload,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -518,12 +518,40 @@ export default function VendorDetailPage() {
               <Input value={docForm.documentType} onChange={e => setDocForm(f => ({ ...f, documentType: e.target.value }))} required />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">File Name *</Label>
-              <Input value={docForm.fileName} onChange={e => setDocForm(f => ({ ...f, fileName: e.target.value }))} required />
+              <Label className="text-xs">File *</Label>
+              <label className={`flex items-center gap-3 border rounded-lg px-3 py-2.5 cursor-pointer transition-colors ${docForm.fileUrl ? "border-emerald-500/40 bg-emerald-500/[0.06] hover:bg-emerald-500/[0.09]" : "border-border hover:bg-muted/20"}`}>
+                <Upload className={`w-4 h-4 shrink-0 ${docForm.fileUrl ? "text-emerald-400" : "text-muted-foreground"}`} />
+                <span className={`text-sm flex-1 truncate ${docForm.fileUrl ? "text-emerald-400" : "text-muted-foreground"}`}>
+                  {docForm.fileName || "Click to choose a file…"}
+                </span>
+                {docForm.fileUrl && <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
+                <input
+                  type="file"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      setDocForm(f => ({
+                        ...f,
+                        fileUrl: reader.result as string,
+                        fileName: f.fileName || file.name,
+                      }));
+                    };
+                    reader.readAsDataURL(file);
+                  }}
+                />
+              </label>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">File URL *</Label>
-              <Input type="url" value={docForm.fileUrl} onChange={e => setDocForm(f => ({ ...f, fileUrl: e.target.value }))} required placeholder="https://" />
+              <Label className="text-xs">File Name *</Label>
+              <Input
+                value={docForm.fileName}
+                onChange={e => setDocForm(f => ({ ...f, fileName: e.target.value }))}
+                required
+                placeholder="e.g. gst_certificate_2025.pdf"
+              />
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs">Expiry Date (optional)</Label>
