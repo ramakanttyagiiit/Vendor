@@ -9,7 +9,7 @@ import {
   Users, Bell, Shield, Settings, LogOut,
   UserCog, BarChart3, AlertTriangle, GitBranch, Zap,
   PanelLeftOpen, PanelLeftClose, Search, Sun, Moon,
-  LineChart, BookOpen,
+  LineChart, BookOpen, Code2,
 } from "lucide-react";
 
 const NAV_ITEMS = [
@@ -28,6 +28,7 @@ const NAV_ITEMS = [
   { href: "/audit",              icon: Shield,          label: "Audit Logs"    },
   { href: "/settings",           icon: Settings,        label: "Settings"      },
   { href: "/help",               icon: BookOpen,        label: "User Manual"   },
+  { href: "/developer",          icon: Code2,           label: "Dev Guide"     },
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
