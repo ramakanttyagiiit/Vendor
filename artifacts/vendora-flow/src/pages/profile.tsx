@@ -1,11 +1,12 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Layout, PageHeader } from "@/components/layout";
 import {
   User, Mail, Shield, Building2, Bell, CheckCircle2,
-  Loader2, Save, Clock, CalendarDays,
+  Loader2, Save, Clock, CalendarDays, Pencil, X,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useAuthStore } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
@@ -49,9 +50,17 @@ function relativeTime(iso: string) {
 }
 
 export default function ProfilePage() {
-  const { user } = useAuthStore();
-  const initials = user?.name?.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2) ?? "U";
+  const { user, setUser } = useAuthStore();
+  const [profileData, setProfileData] = useState<any>(null);
 
+  // Name editing
+  const [nameEditing, setNameEditing] = useState(false);
+  const [nameValue, setNameValue] = useState("");
+  const [nameSaving, setNameSaving] = useState(false);
+  const [nameSaved, setNameSaved] = useState(false);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+
+  // Digest prefs
   const [prefs, setPrefs] = useState<{ digestFrequency: string; digestDayOfWeek: number | null; digestLastSent: string | null }>({
     digestFrequency: "none",
     digestDayOfWeek: 0,
@@ -62,13 +71,40 @@ export default function ProfilePage() {
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
+    apiFetch("/users/me")
+      .then(d => { setProfileData(d); setNameValue(d.name ?? ""); })
+      .catch(() => setNameValue(user?.name ?? ""));
     apiFetch("/users/me/preferences")
       .then(d => setPrefs({ digestFrequency: d.digestFrequency ?? "none", digestDayOfWeek: d.digestDayOfWeek ?? 0, digestLastSent: d.digestLastSent ?? null }))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
-  const handleSave = async () => {
+  useEffect(() => {
+    if (nameEditing) nameInputRef.current?.focus();
+  }, [nameEditing]);
+
+  const handleSaveName = async () => {
+    if (!nameValue.trim()) return;
+    setNameSaving(true);
+    try {
+      const d = await apiFetch("/users/me", {
+        method: "PATCH",
+        body: JSON.stringify({ name: nameValue.trim() }),
+      });
+      setProfileData(d);
+      setUser({ ...user!, name: d.name });
+      setNameEditing(false);
+      setNameSaved(true);
+      setTimeout(() => setNameSaved(false), 2500);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setNameSaving(false);
+    }
+  };
+
+  const handleSavePrefs = async () => {
     setSaving(true);
     try {
       const body: any = { digestFrequency: prefs.digestFrequency };
@@ -87,13 +123,16 @@ export default function ProfilePage() {
     }
   };
 
+  const displayName = profileData?.name ?? user?.name ?? "";
+  const initials = displayName.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2) || "U";
+
   return (
     <Layout>
       <PageHeader title="My Profile" subtitle="Your account details and notification preferences" />
 
       <div className="max-w-2xl mx-auto px-6 py-6 space-y-5">
 
-        {/* Profile card */}
+        {/* Account details card */}
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-sm font-semibold flex items-center gap-2">
@@ -101,36 +140,89 @@ export default function ProfilePage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-0">
-            <div className="flex items-center gap-4 mb-4">
+            <div className="flex items-center gap-4 mb-5">
               <div className="w-14 h-14 rounded-2xl bg-blue-500/20 text-blue-400 text-lg font-bold flex items-center justify-center shrink-0">
                 {initials}
               </div>
-              <div>
-                <p className="font-semibold text-base">{user?.name}</p>
-                <p className="text-sm text-muted-foreground capitalize">{user?.role?.replace(/_/g, " ")}</p>
+              <div className="flex-1 min-w-0">
+                {nameEditing ? (
+                  <div className="flex items-center gap-2">
+                    <Input
+                      ref={nameInputRef}
+                      value={nameValue}
+                      onChange={e => setNameValue(e.target.value)}
+                      onKeyDown={e => { if (e.key === "Enter") handleSaveName(); if (e.key === "Escape") setNameEditing(false); }}
+                      className="h-8 text-sm font-semibold max-w-xs"
+                    />
+                    <Button size="sm" className="h-7 text-xs gap-1" onClick={handleSaveName} disabled={nameSaving || !nameValue.trim()}>
+                      {nameSaving ? <Loader2 className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />}
+                      Save
+                    </Button>
+                    <button onClick={() => { setNameEditing(false); setNameValue(displayName); }} className="text-muted-foreground hover:text-foreground">
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <p className="font-semibold text-base">{displayName}</p>
+                    {nameSaved
+                      ? <span className="text-xs text-emerald-400 flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> Saved</span>
+                      : (
+                        <button
+                          onClick={() => setNameEditing(true)}
+                          className="text-muted-foreground/50 hover:text-muted-foreground transition-colors"
+                          title="Edit name"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      )
+                    }
+                  </div>
+                )}
+                <p className="text-sm text-muted-foreground capitalize mt-0.5">
+                  {(profileData?.role ?? user?.role ?? "").replace(/_/g, " ")}
+                </p>
               </div>
             </div>
+
             <div className="space-y-2.5">
               <div className="flex items-center gap-3 text-sm">
                 <Mail className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                <span className="text-muted-foreground w-24 shrink-0">Email</span>
-                <span className="font-medium">{user?.email}</span>
+                <span className="text-muted-foreground w-28 shrink-0">Email</span>
+                <span className="font-medium">{profileData?.email ?? user?.email}</span>
               </div>
               <div className="flex items-center gap-3 text-sm">
                 <Shield className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                <span className="text-muted-foreground w-24 shrink-0">Role</span>
-                <span className="font-medium capitalize">{user?.role?.replace(/_/g, " ")}</span>
+                <span className="text-muted-foreground w-28 shrink-0">Role</span>
+                <span className="font-medium capitalize">{(profileData?.role ?? user?.role ?? "").replace(/_/g, " ")}</span>
               </div>
-              {(user as any)?.departmentName && (
+              {(profileData?.departmentName ?? (user as any)?.departmentName) && (
                 <div className="flex items-center gap-3 text-sm">
                   <Building2 className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                  <span className="text-muted-foreground w-24 shrink-0">Department</span>
-                  <span className="font-medium">{(user as any).departmentName}</span>
+                  <span className="text-muted-foreground w-28 shrink-0">Department</span>
+                  <span className="font-medium">{profileData?.departmentName ?? (user as any)?.departmentName}</span>
+                </div>
+              )}
+              {profileData?.lastLogin && (
+                <div className="flex items-center gap-3 text-sm">
+                  <Clock className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                  <span className="text-muted-foreground w-28 shrink-0">Last Login</span>
+                  <span className="font-medium">
+                    {new Date(profileData.lastLogin).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+                    <span className="text-muted-foreground/60 text-xs ml-2">({relativeTime(profileData.lastLogin)})</span>
+                  </span>
+                </div>
+              )}
+              {profileData?.createdAt && (
+                <div className="flex items-center gap-3 text-sm">
+                  <CalendarDays className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                  <span className="text-muted-foreground w-28 shrink-0">Member Since</span>
+                  <span className="font-medium">{new Date(profileData.createdAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</span>
                 </div>
               )}
             </div>
             <p className="text-xs text-muted-foreground/50 mt-4 pt-3 border-t border-border">
-              To change your name, role, or department, contact a super-admin via User Management.
+              Email cannot be changed. To update your role or department, contact a super-admin via User Management.
             </p>
           </CardContent>
         </Card>
@@ -154,7 +246,6 @@ export default function ProfilePage() {
                   The digest includes all notifications since your last delivery.
                 </p>
 
-                {/* Frequency selector */}
                 <div className="space-y-2">
                   {FREQ_OPTIONS.map(opt => (
                     <button
@@ -183,7 +274,6 @@ export default function ProfilePage() {
                   ))}
                 </div>
 
-                {/* Day of week selector for weekly */}
                 {prefs.digestFrequency === "weekly" && (
                   <div className="space-y-2 pt-1">
                     <p className="text-xs font-medium">Send on</p>
@@ -206,7 +296,6 @@ export default function ProfilePage() {
                   </div>
                 )}
 
-                {/* Last sent info */}
                 {prefs.digestLastSent && (
                   <div className="flex items-center gap-2 text-xs text-muted-foreground pt-1">
                     <Clock className="w-3.5 h-3.5 shrink-0" />
@@ -223,12 +312,7 @@ export default function ProfilePage() {
                   </div>
                 )}
 
-                <Button
-                  onClick={handleSave}
-                  disabled={saving}
-                  className="gap-2"
-                  size="sm"
-                >
+                <Button onClick={handleSavePrefs} disabled={saving} className="gap-2" size="sm">
                   {saving
                     ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Saving…</>
                     : saved

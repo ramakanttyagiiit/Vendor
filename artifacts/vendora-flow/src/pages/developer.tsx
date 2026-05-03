@@ -5,6 +5,7 @@ import {
   Terminal, Shield, Clock, BookOpen, ChevronRight, ChevronDown,
   Search, AlertTriangle, Globe, Layers, Pencil, EyeOff, Eye,
   Plus, Save, X, Loader2, CheckCircle2, Star, Send, RotateCcw,
+  History, Trash2, Tag,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -154,6 +155,15 @@ const SECTIONS = [
   { id: "scheduler",    icon: Clock,      label: "Background Jobs"   },
   { id: "workflow",     icon: GitBranch,  label: "Dev Workflow"      },
   { id: "api_explorer", icon: Zap,        label: "API Explorer"      },
+  { id: "changelog",    icon: History,    label: "Changelog"         },
+];
+
+const CHANGELOG_CATS: { id: string; label: string; color: string }[] = [
+  { id: "new",      label: "New",      color: "text-blue-400 bg-blue-500/15 border-blue-500/25" },
+  { id: "changed",  label: "Changed",  color: "text-amber-400 bg-amber-500/15 border-amber-500/25" },
+  { id: "fixed",    label: "Fixed",    color: "text-emerald-400 bg-emerald-500/15 border-emerald-500/25" },
+  { id: "removed",  label: "Removed",  color: "text-red-400 bg-red-500/15 border-red-500/25" },
+  { id: "security", label: "Security", color: "text-purple-400 bg-purple-500/15 border-purple-500/25" },
 ];
 
 /* ── API EXPLORER DATA ────────────────────────────────────────────────────── */
@@ -695,12 +705,19 @@ export default function DeveloperPage() {
   const [editCustom, setEditCustom] = useState<{ id: string; title: string; body: string } | null>(null);
   const [editTarget, setEditTarget] = useState<{ id: string; title: string; description: string } | null>(null);
 
+  // Changelog state
+  const [changelog, setChangelog] = useState<{ id: string; version: string; date: string; category: string; title: string; description: string }[]>([]);
+  const [changelogOpen, setChangelogOpen] = useState(false);
+  const [editEntry, setEditEntry] = useState<any>(null);
+  const [entryForm, setEntryForm] = useState({ version: "", date: new Date().toISOString().slice(0, 10), category: "new", title: "", description: "" });
+
   useEffect(() => {
     apiFetch("/settings/cms/developer").then(d => {
       if (d?.hiddenIds) setHiddenIds(new Set(d.hiddenIds));
       if (d?.titleOverrides) setTitleOverrides(d.titleOverrides ?? {});
       if (d?.descriptionOverrides) setDescriptionOverrides(d.descriptionOverrides ?? {});
       if (d?.customSections) setCustomSections(d.customSections ?? []);
+      if (d?.changelog) setChangelog(d.changelog ?? []);
     }).catch(() => {});
   }, []);
 
@@ -709,7 +726,7 @@ export default function DeveloperPage() {
     try {
       await apiFetch("/settings/cms/developer", {
         method: "PUT",
-        body: JSON.stringify({ hiddenIds: [...hiddenIds], titleOverrides, descriptionOverrides, customSections }),
+        body: JSON.stringify({ hiddenIds: [...hiddenIds], titleOverrides, descriptionOverrides, customSections, changelog }),
       });
       setSaveOk(true);
       setTimeout(() => setSaveOk(false), 2000);
@@ -760,6 +777,11 @@ export default function DeveloperPage() {
             <div className="flex items-center gap-2">
               {editMode && (
                 <>
+                  {activeSection === "changelog" && (
+                    <Button size="sm" variant="outline" className="gap-1.5 h-8 text-xs" onClick={() => { setEditEntry(null); setEntryForm({ version: "", date: new Date().toISOString().slice(0, 10), category: "new", title: "", description: "" }); setChangelogOpen(true); }}>
+                      <Plus className="w-3 h-3" /> Add Entry
+                    </Button>
+                  )}
                   <Button size="sm" variant="outline" className="gap-1.5 h-8 text-xs" onClick={() => setAddOpen(true)}>
                     <Plus className="w-3 h-3" /> Add Section
                   </Button>
@@ -1450,6 +1472,79 @@ curl -s localhost:8080/api/analytics/summary -H "Authorization: Bearer $TOKEN"
               </Section>
             )}
 
+            {/* ── CHANGELOG ── */}
+            {activeSection === "changelog" && (() => {
+              const sorted = [...changelog].sort((a, b) => {
+                if (a.version > b.version) return -1;
+                if (a.version < b.version) return 1;
+                return new Date(b.date).getTime() - new Date(a.date).getTime();
+              });
+              const byVersion: Record<string, typeof sorted> = {};
+              sorted.forEach(e => { (byVersion[e.version] ??= []).push(e); });
+              const versions = Object.keys(byVersion).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+              return (
+                <Section title="Changelog">
+                  {changelog.length === 0 && !isAdmin && (
+                    <p className="text-sm text-muted-foreground py-4 text-center">No changelog entries yet.</p>
+                  )}
+                  {changelog.length === 0 && isAdmin && (
+                    <div className="border border-dashed border-border rounded-xl p-8 text-center space-y-2">
+                      <History className="w-8 h-8 text-muted-foreground/30 mx-auto" />
+                      <p className="text-sm text-muted-foreground">No changelog entries yet.</p>
+                      <p className="text-xs text-muted-foreground/60">Enter Customise mode and click <strong>Add Entry</strong> to create the first release note.</p>
+                    </div>
+                  )}
+                  {versions.map(ver => (
+                    <div key={ver} className="border border-border rounded-xl overflow-hidden mb-3">
+                      <div className="flex items-center justify-between px-4 py-2.5 bg-muted/20 border-b border-border">
+                        <div className="flex items-center gap-2">
+                          <Tag className="w-3.5 h-3.5 text-muted-foreground" />
+                          <span className="font-mono text-sm font-semibold">v{ver}</span>
+                        </div>
+                        <span className="text-xs text-muted-foreground">
+                          {byVersion[ver][0]?.date ? new Date(byVersion[ver][0].date + "T00:00:00").toLocaleDateString(undefined, { dateStyle: "medium" }) : ""}
+                        </span>
+                      </div>
+                      <div className="divide-y divide-border/50">
+                        {byVersion[ver].map(entry => {
+                          const cat = CHANGELOG_CATS.find(c => c.id === entry.category) ?? CHANGELOG_CATS[0];
+                          return (
+                            <div key={entry.id} className="flex items-start gap-3 px-4 py-3 group/entry hover:bg-muted/10 transition-colors">
+                              <span className={cn("inline-flex items-center border rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wide shrink-0 mt-0.5", cat.color)}>
+                                {cat.label}
+                              </span>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm font-medium">{entry.title}</p>
+                                {entry.description && (
+                                  <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{entry.description}</p>
+                                )}
+                              </div>
+                              {editMode && isAdmin && (
+                                <div className="flex gap-1 opacity-0 group-hover/entry:opacity-100 transition-opacity shrink-0">
+                                  <button
+                                    onClick={() => { setEditEntry(entry); setEntryForm({ version: entry.version, date: entry.date, category: entry.category, title: entry.title, description: entry.description }); setChangelogOpen(true); }}
+                                    className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground"
+                                  >
+                                    <Pencil className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    onClick={() => setChangelog(c => c.filter(e => e.id !== entry.id))}
+                                    className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-destructive"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </Section>
+              );
+            })()}
+
             {/* ── CUSTOM SECTIONS ── */}
             {currentCustom && (
               <Section title={currentCustom.title}>
@@ -1523,6 +1618,90 @@ curl -s localhost:8080/api/analytics/summary -H "Authorization: Bearer $TOKEN"
           <DialogFooter>
             <Button variant="outline" onClick={() => setAddOpen(false)}>Cancel</Button>
             <Button onClick={handleAddSection} disabled={!newSec.title.trim()}>Add Section</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Changelog entry modal */}
+      <Dialog open={changelogOpen} onOpenChange={v => { setChangelogOpen(v); if (!v) setEditEntry(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <History className="w-4 h-4 text-primary" />
+              {editEntry ? "Edit Changelog Entry" : "Add Changelog Entry"}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Version *</Label>
+                <Input
+                  value={entryForm.version}
+                  onChange={e => setEntryForm(f => ({ ...f, version: e.target.value }))}
+                  placeholder="e.g. 1.2.0"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Date *</Label>
+                <Input
+                  type="date"
+                  value={entryForm.date}
+                  onChange={e => setEntryForm(f => ({ ...f, date: e.target.value }))}
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Category</Label>
+              <div className="flex flex-wrap gap-1.5">
+                {CHANGELOG_CATS.map(cat => (
+                  <button
+                    key={cat.id}
+                    onClick={() => setEntryForm(f => ({ ...f, category: cat.id }))}
+                    className={cn(
+                      "inline-flex items-center border rounded px-2.5 py-1 text-xs font-semibold transition-all",
+                      entryForm.category === cat.id ? cat.color : "text-muted-foreground border-border hover:text-foreground"
+                    )}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Title *</Label>
+              <Input
+                value={entryForm.title}
+                onChange={e => setEntryForm(f => ({ ...f, title: e.target.value }))}
+                placeholder="e.g. Notification Digest System"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Description <span className="text-muted-foreground font-normal">(optional)</span></Label>
+              <textarea
+                value={entryForm.description}
+                onChange={e => setEntryForm(f => ({ ...f, description: e.target.value }))}
+                placeholder="Brief description of what changed..."
+                rows={3}
+                className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background resize-y outline-none focus:ring-1 focus:ring-primary"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setChangelogOpen(false)}>Cancel</Button>
+            <Button
+              disabled={!entryForm.version.trim() || !entryForm.title.trim() || !entryForm.date}
+              onClick={() => {
+                if (editEntry) {
+                  setChangelog(c => c.map(e => e.id === editEntry.id ? { ...entryForm, id: editEntry.id } : e));
+                } else {
+                  setChangelog(c => [...c, { ...entryForm, id: `cl_${Date.now()}` }]);
+                }
+                setChangelogOpen(false);
+                setEditEntry(null);
+              }}
+            >
+              {editEntry ? "Save Changes" : "Add Entry"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -50,6 +50,34 @@ def update_my_preferences(
     }
 
 
+@router.patch("/me", response_model=schemas.UserOut)
+def update_me(
+    body: schemas.UpdateMeBody,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if body.name and body.name.strip():
+        current_user.name = body.name.strip()
+    db.commit()
+    db.refresh(current_user)
+    dept_map = _get_dept_map(db)
+    return _build_user_out(current_user, dept_map.get(current_user.department_id))
+
+
+@router.get("/online-count")
+def get_online_count(
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    from datetime import datetime, timedelta, timezone
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=5)
+    count = db.query(models.User).filter(
+        models.User.last_seen >= cutoff,
+        models.User.status == "active",
+    ).count()
+    return {"count": count}
+
+
 @router.get("", response_model=schemas.UserListResponse)
 def list_users(
     page: int = Query(1, ge=1),
@@ -57,9 +85,11 @@ def list_users(
     role: Optional[str] = None,
     department_id: Optional[int] = None,
     search: Optional[str] = None,
+    online: Optional[bool] = None,
     current_user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    from datetime import datetime, timedelta, timezone
     q = db.query(models.User)
     if role:
         q = q.filter(models.User.role == role)
@@ -70,6 +100,9 @@ def list_users(
             models.User.name.ilike(f"%{search}%") |
             models.User.email.ilike(f"%{search}%")
         )
+    if online is True:
+        cutoff = datetime.now(timezone.utc) - timedelta(minutes=5)
+        q = q.filter(models.User.last_seen >= cutoff)
     total = q.count()
     users = q.offset((page - 1) * limit).limit(limit).all()
     dept_map = _get_dept_map(db)
@@ -217,11 +250,21 @@ def _get_dept_map(db: Session) -> dict:
 
 
 def _build_user_out(user: models.User, dept) -> schemas.UserOut:
+    from datetime import datetime, timedelta, timezone
+    now = datetime.now(timezone.utc)
+    last_seen = user.last_seen
+    is_online = (
+        last_seen is not None and
+        (now - (last_seen if last_seen.tzinfo else last_seen.replace(tzinfo=timezone.utc))) < timedelta(minutes=5)
+    )
     return schemas.UserOut(
         id=user.id, name=user.name, email=user.email, role=user.role,
         departmentId=user.department_id,
         departmentName=dept.name if dept else None,
         status=user.status, avatarUrl=user.avatar_url, createdAt=user.created_at,
+        lastLogin=user.last_login,
+        lastSeen=user.last_seen,
+        isOnline=is_online,
     )
 
 

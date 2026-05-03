@@ -259,6 +259,8 @@ async def lifespan(app: FastAPI):
         from sqlalchemy import text
         with engine.connect() as conn:
             conn.execute(text("ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS cms_data JSONB"))
+            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login TIMESTAMPTZ"))
+            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen TIMESTAMPTZ"))
             conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS digest_frequency VARCHAR"))
             conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS digest_day_of_week INTEGER"))
             conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS digest_last_sent TIMESTAMPTZ"))

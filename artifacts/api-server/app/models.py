@@ -16,6 +16,8 @@ class User(Base):
     department_id = Column(Integer, ForeignKey("departments.id"), nullable=True)
     status = Column(String, nullable=False, default="active")
     avatar_url = Column(String, nullable=True)
+    last_login = Column(DateTime(timezone=True), nullable=True)
+    last_seen = Column(DateTime(timezone=True), nullable=True)
     digest_frequency = Column(String, nullable=True)
     digest_day_of_week = Column(Integer, nullable=True)
     digest_last_sent = Column(DateTime(timezone=True), nullable=True)

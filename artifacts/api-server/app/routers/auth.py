@@ -30,6 +30,9 @@ def login(body: schemas.LoginBody, request: Request, db: Session = Depends(get_d
         expires_at=expires_at,
     )
     db.add(db_token)
+    now = datetime.now(timezone.utc)
+    user.last_login = now
+    user.last_seen = now
 
     create_audit_log(db, "user", user.id, "login", user.id,
                      description=f"User {user.name} logged in",
@@ -101,6 +104,13 @@ def change_password(body: schemas.ChangePasswordBody, current_user=Depends(get_c
 
 
 def _build_user_out(user: models.User, dept) -> schemas.UserOut:
+    from datetime import timedelta, timezone as tz
+    now = datetime.now(tz.utc)
+    last_seen = user.last_seen
+    is_online = (
+        last_seen is not None and
+        (now - (last_seen if last_seen.tzinfo else last_seen.replace(tzinfo=tz.utc))) < timedelta(minutes=5)
+    )
     return schemas.UserOut(
         id=user.id,
         name=user.name,
@@ -111,4 +121,7 @@ def _build_user_out(user: models.User, dept) -> schemas.UserOut:
         status=user.status,
         avatarUrl=user.avatar_url,
         createdAt=user.created_at,
+        lastLogin=user.last_login,
+        lastSeen=user.last_seen,
+        isOnline=is_online,
     )

@@ -40,6 +40,9 @@ class UserOut(BaseModel):
     status: str
     avatarUrl: Optional[str] = None
     createdAt: datetime
+    lastLogin: Optional[datetime] = None
+    lastSeen: Optional[datetime] = None
+    isOnline: bool = False
 
     class Config:
         from_attributes = True
@@ -67,6 +70,10 @@ class UpdateUserBody(BaseModel):
     departmentId: Optional[int] = None
     status: Optional[str] = None
     avatarUrl: Optional[str] = None
+
+
+class UpdateMeBody(BaseModel):
+    name: Optional[str] = None
 
 
 class DigestPreferencesOut(BaseModel):

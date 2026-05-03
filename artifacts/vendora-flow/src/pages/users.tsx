@@ -14,7 +14,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   UserPlus, Search, Pencil, Trash2, ShieldCheck,
   Mail, User, Building2, CheckCircle2, XCircle, Clock,
-  RefreshCw
+  RefreshCw, Wifi,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -48,9 +48,20 @@ function getRoleColor(role: string, index: number): string {
   return DEFAULT_ROLE_COLORS[role] ?? ROLE_COLOR_CYCLE[index % ROLE_COLOR_CYCLE.length];
 }
 
+function relativeTime(iso: string) {
+  const diff = Date.now() - new Date(iso).getTime();
+  const m = Math.floor(diff / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  return `${Math.floor(h / 24)}d ago`;
+}
+
 export default function UsersPage() {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
+  const [onlineFilter, setOnlineFilter] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [editUser, setEditUser] = useState<any>(null);
   const [form, setForm] = useState({ name: "", email: "", role: "viewer", departmentId: "", tempPassword: "" });
@@ -58,8 +69,12 @@ export default function UsersPage() {
   const [page, setPage] = useState(1);
   const [roles, setRoles] = useState<{ value: string; label: string }[]>([]);
   const [inviteResult, setInviteResult] = useState<{ success: boolean; message: string } | null>(null);
+  const [onlineCount, setOnlineCount] = useState(0);
 
-  const { data, refetch } = useListUsers({ page, limit: 20, search: search || undefined, role: roleFilter || undefined } as any, { query: { keepPreviousData: true } as any });
+  const queryParams: any = { page, limit: 20, search: search || undefined, role: roleFilter || undefined };
+  if (onlineFilter) queryParams.online = true;
+
+  const { data, refetch } = useListUsers(queryParams, { query: { keepPreviousData: true } as any });
   const { data: depts } = useListDepartments({} as any);
   const inviteUser = useInviteUser();
   const updateUser = useUpdateUser();
@@ -88,6 +103,15 @@ export default function UsersPage() {
           { value: "viewer", label: "Viewer" },
         ]);
       });
+  }, []);
+
+  // Fetch online count
+  useEffect(() => {
+    const token = localStorage.getItem("vendora_access");
+    fetch(`${BASE_URL}/api/users/online-count`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => r.ok ? r.json() : { count: 0 })
+      .then(d => setOnlineCount(d.count ?? 0))
+      .catch(() => {});
   }, []);
 
   // Set default role when roles load
@@ -153,7 +177,7 @@ export default function UsersPage() {
 
       <div className="p-6 space-y-4">
         {/* Filters */}
-        <div className="flex gap-3 flex-wrap">
+        <div className="flex gap-3 flex-wrap items-center">
           <div className="relative flex-1 min-w-48">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
@@ -169,15 +193,28 @@ export default function UsersPage() {
             className="h-9 text-sm border border-border rounded px-3 bg-background"
           >
             <option value="">All Roles</option>
-            {roles.map((r, i) => <option key={r.value} value={r.value}>{r.label}</option>)}
+            {roles.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
           </select>
+          <button
+            onClick={() => { setOnlineFilter(v => !v); setPage(1); }}
+            className={cn(
+              "flex items-center gap-1.5 h-9 px-3 rounded border text-sm font-medium transition-all",
+              onlineFilter
+                ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-400"
+                : "border-border text-muted-foreground hover:text-foreground hover:bg-muted/30"
+            )}
+          >
+            <span className={cn("w-2 h-2 rounded-full shrink-0", onlineFilter ? "bg-emerald-400" : "bg-muted-foreground/40")} />
+            Online Only
+          </button>
         </div>
 
         {/* Summary cards */}
-        <div className="grid grid-cols-4 gap-3">
+        <div className="grid grid-cols-5 gap-3">
           {[
             { label: "Total Users", value: meta?.total ?? 0, icon: User, color: "text-indigo-400 bg-indigo-500/15" },
             { label: "Active", value: users.filter((u: any) => u.status === "active").length, icon: CheckCircle2, color: "text-emerald-400 bg-emerald-500/15" },
+            { label: "Online Now", value: onlineCount, icon: Wifi, color: "text-emerald-400 bg-emerald-500/15" },
             { label: "Invited", value: users.filter((u: any) => u.status === "invited").length, icon: Mail, color: "text-amber-400 bg-amber-500/15" },
             { label: "Departments", value: deptList.length, icon: Building2, color: "text-blue-400 bg-blue-500/15" },
           ].map(stat => (
@@ -205,7 +242,7 @@ export default function UsersPage() {
                   <th className="text-left px-4 py-3 text-xs font-medium text-muted-foreground">Role</th>
                   <th className="text-left px-4 py-3 text-xs font-medium text-muted-foreground">Department</th>
                   <th className="text-left px-4 py-3 text-xs font-medium text-muted-foreground">Status</th>
-                  <th className="text-left px-4 py-3 text-xs font-medium text-muted-foreground">Joined</th>
+                  <th className="text-left px-4 py-3 text-xs font-medium text-muted-foreground">Last Active</th>
                   <th className="px-4 py-3"></th>
                 </tr>
               </thead>
@@ -221,11 +258,16 @@ export default function UsersPage() {
                     <tr key={u.id} className="hover:bg-muted/20 transition-colors group">
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
-                          <Avatar className="w-8 h-8">
-                            <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
-                              {initials(u.name)}
-                            </AvatarFallback>
-                          </Avatar>
+                          <div className="relative shrink-0">
+                            <Avatar className="w-8 h-8">
+                              <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                                {initials(u.name)}
+                              </AvatarFallback>
+                            </Avatar>
+                            {u.isOnline && (
+                              <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-background" />
+                            )}
+                          </div>
                           <div>
                             <p className="font-medium text-foreground">{u.name}</p>
                             <p className="text-xs text-muted-foreground">{u.email}</p>
@@ -242,13 +284,21 @@ export default function UsersPage() {
                         {u.departmentName ?? <span className="italic">No dept.</span>}
                       </td>
                       <td className="px-4 py-3">
-                        <span className={cn("inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border", statusCfg.cls)}>
-                          <StatusIcon className="w-3 h-3" />
-                          {statusCfg.label}
-                        </span>
+                        <div className="flex flex-col gap-1">
+                          <span className={cn("inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border w-fit", statusCfg.cls)}>
+                            <StatusIcon className="w-3 h-3" />
+                            {statusCfg.label}
+                          </span>
+                          {u.isOnline && (
+                            <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-medium">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                              Online
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
-                        {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : "—"}
+                        {u.lastSeen ? relativeTime(u.lastSeen) : u.createdAt ? new Date(u.createdAt).toLocaleDateString() : "—"}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity justify-end">
@@ -349,11 +399,16 @@ export default function UsersPage() {
           {editUser && (
             <form onSubmit={handleUpdate} className="space-y-3 pt-1">
               <div className="flex items-center gap-3 p-3 bg-muted/30 rounded-lg">
-                <Avatar className="w-9 h-9">
-                  <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
-                    {initials(editUser.name)}
-                  </AvatarFallback>
-                </Avatar>
+                <div className="relative">
+                  <Avatar className="w-9 h-9">
+                    <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                      {initials(editUser.name)}
+                    </AvatarFallback>
+                  </Avatar>
+                  {editUser.isOnline && (
+                    <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-background" />
+                  )}
+                </div>
                 <div>
                   <p className="text-sm font-medium">{editUser.name}</p>
                   <p className="text-xs text-muted-foreground">{editUser.email}</p>

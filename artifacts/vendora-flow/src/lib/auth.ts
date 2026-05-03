@@ -10,6 +10,9 @@ export interface AuthUser {
   status: string;
   avatarUrl?: string;
   createdAt: string;
+  lastLogin?: string;
+  lastSeen?: string;
+  isOnline?: boolean;
 }
 
 interface AuthState {
