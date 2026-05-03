@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Layout, PageHeader } from "@/components/layout";
 import {
   useGetSettings, useListVendors, useListTasks, useListAuditLogs
@@ -9,20 +9,19 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import {
   Download, BarChart3, Building2, ClipboardList, Shield,
-  TrendingUp, CheckCircle2, AlertTriangle, Clock, ExternalLink,
-  FileSpreadsheet
+  AlertTriangle, Clock, ExternalLink, FileSpreadsheet,
+  CalendarClock, Plus, Pencil, Trash2, Play, CheckCircle2,
+  Mail, RefreshCw
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const BASE_URL = import.meta.env.BASE_URL?.replace(/\/$/, "") ?? "";
 
 function buildExportUrl(path: string, params: Record<string, string>) {
-  const qs = Object.entries(params)
-    .filter(([, v]) => v)
-    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
-    .join("&");
+  const qs = Object.entries(params).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
   return `${BASE_URL}${path}${qs ? "?" + qs : ""}`;
 }
 
@@ -37,7 +36,7 @@ function SummaryCard({ title, value, sub, icon: Icon, color }: any) {
             {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
           </div>
           <div className={cn("w-9 h-9 rounded-lg flex items-center justify-center", color)}>
-            <Icon className="w-4.5 h-4.5" />
+            <Icon className="w-4 h-4" />
           </div>
         </div>
       </CardContent>
@@ -45,12 +44,43 @@ function SummaryCard({ title, value, sub, icon: Icon, color }: any) {
   );
 }
 
+const REPORT_TYPE_OPTIONS = [
+  { value: "vendors", label: "Vendors", color: "text-indigo-700 bg-indigo-50 border-indigo-200" },
+  { value: "tasks", label: "Tasks", color: "text-blue-700 bg-blue-50 border-blue-200" },
+  { value: "audit", label: "Audit Logs", color: "text-slate-700 bg-slate-50 border-slate-200" },
+];
+
+const FREQ_LABELS: Record<string, { label: string; color: string }> = {
+  daily: { label: "Daily", color: "text-emerald-700 bg-emerald-50 border-emerald-200" },
+  weekly: { label: "Weekly", color: "text-blue-700 bg-blue-50 border-blue-200" },
+  quarterly: { label: "Quarterly", color: "text-violet-700 bg-violet-50 border-violet-200" },
+};
+
+const DOW_LABELS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+const DEFAULT_SCHED_FORM = {
+  name: "",
+  frequency: "weekly",
+  dayOfWeek: 0,
+  dayOfMonth: 1,
+  reportTypes: ["vendors"],
+  recipients: [""],
+};
+
 export default function ReportsPage() {
   const { data: settings } = useGetSettings();
 
   const [vendorFilters, setVendorFilters] = useState({ status: "", category: "", date_from: "", date_to: "" });
   const [taskFilters, setTaskFilters] = useState({ status: "", priority: "", date_from: "", date_to: "" });
   const [auditFilters, setAuditFilters] = useState({ entity_type: "", date_from: "", date_to: "" });
+
+  const [schedules, setSchedules] = useState<any[]>([]);
+  const [schedLoading, setSchedLoading] = useState(false);
+  const [schedDialogOpen, setSchedDialogOpen] = useState(false);
+  const [editingSched, setEditingSched] = useState<any>(null);
+  const [schedForm, setSchedForm] = useState<any>(DEFAULT_SCHED_FORM);
+  const [runningId, setRunningId] = useState<number | null>(null);
+  const [runResult, setRunResult] = useState<{ id: number; msg: string } | null>(null);
 
   const { data: vendorsData } = useListVendors({ page: 1, limit: 200 } as any, { query: {} as any });
   const { data: tasksData } = useListTasks({ page: 1, limit: 200 } as any, { query: {} as any });
@@ -63,66 +93,116 @@ export default function ReportsPage() {
   const totalVendors = vendorsData?.meta?.total ?? 0;
   const approvedVendors = vendors.filter((v: any) => v.approvalStatus === "approved").length;
   const pendingVendors = vendors.filter((v: any) => v.approvalStatus === "pending").length;
-
   const totalTasks = tasksData?.meta?.total ?? 0;
   const completedTasks = tasks.filter((t: any) => ["approved", "closed"].includes(t.status)).length;
   const overdueTasks = tasks.filter((t: any) => t.dueDate && new Date(t.dueDate) < new Date() && !["approved", "closed"].includes(t.status)).length;
   const slaBreached = tasks.filter((t: any) => t.slaBreached).length;
 
-  const handleVendorExport = () => {
-    const token = localStorage.getItem("vendora_access");
-    const url = buildExportUrl("/api/reports/export/vendors", vendorFilters);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "";
-    fetch(url, { headers: { Authorization: `Bearer ${token}` } })
-      .then(r => r.blob())
-      .then(blob => {
-        const blobUrl = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = blobUrl;
-        a.download = `vendors_${new Date().toISOString().slice(0, 10)}.csv`;
-        a.click();
-        URL.revokeObjectURL(blobUrl);
-      });
-  };
-
-  const handleTaskExport = () => {
-    const token = localStorage.getItem("vendora_access");
-    const url = buildExportUrl("/api/reports/export/tasks", taskFilters);
-    fetch(url, { headers: { Authorization: `Bearer ${token}` } })
-      .then(r => r.blob())
-      .then(blob => {
-        const blobUrl = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = blobUrl;
-        a.download = `tasks_${new Date().toISOString().slice(0, 10)}.csv`;
-        a.click();
-        URL.revokeObjectURL(blobUrl);
-      });
-  };
-
-  const handleAuditExport = () => {
-    const token = localStorage.getItem("vendora_access");
-    const url = buildExportUrl("/api/reports/export/audit", auditFilters);
-    fetch(url, { headers: { Authorization: `Bearer ${token}` } })
-      .then(r => r.blob())
-      .then(blob => {
-        const blobUrl = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = blobUrl;
-        a.download = `audit_${new Date().toISOString().slice(0, 10)}.csv`;
-        a.click();
-        URL.revokeObjectURL(blobUrl);
-      });
-  };
-
   const powerbiEnabled = (settings as any)?.powerbiEnabled;
   const powerbiEmbedUrl = (settings as any)?.powerbiEmbedUrl;
 
+  const fetchSchedules = () => {
+    const token = localStorage.getItem("vendora_access");
+    setSchedLoading(true);
+    fetch(`${BASE_URL}/api/report-schedules`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => r.json())
+      .then(data => setSchedules(Array.isArray(data) ? data : []))
+      .catch(() => setSchedules([]))
+      .finally(() => setSchedLoading(false));
+  };
+
+  useEffect(() => { fetchSchedules(); }, []);
+
+  const handleExport = (path: string, filters: Record<string, string>, filename: string) => {
+    const token = localStorage.getItem("vendora_access");
+    const url = buildExportUrl(path, filters);
+    fetch(url, { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => r.blob())
+      .then(blob => {
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = blobUrl;
+        a.download = `${filename}_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(blobUrl);
+      });
+  };
+
+  const openCreateSched = () => {
+    setEditingSched(null);
+    setSchedForm(DEFAULT_SCHED_FORM);
+    setSchedDialogOpen(true);
+  };
+
+  const openEditSched = (s: any) => {
+    setEditingSched(s);
+    setSchedForm({
+      name: s.name, frequency: s.frequency,
+      dayOfWeek: s.dayOfWeek ?? 0,
+      dayOfMonth: s.dayOfMonth ?? 1,
+      reportTypes: s.reportTypes || [],
+      recipients: s.recipients?.length ? s.recipients : [""],
+    });
+    setSchedDialogOpen(true);
+  };
+
+  const handleSaveSched = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const token = localStorage.getItem("vendora_access");
+    const cleanRecipients = schedForm.recipients.filter((r: string) => r.trim());
+    if (!cleanRecipients.length) return alert("Add at least one recipient email.");
+    if (!schedForm.reportTypes.length) return alert("Select at least one report type.");
+
+    const body = { ...schedForm, recipients: cleanRecipients };
+    const url = editingSched
+      ? `${BASE_URL}/api/report-schedules/${editingSched.id}`
+      : `${BASE_URL}/api/report-schedules`;
+    const method = editingSched ? "PATCH" : "POST";
+
+    const res = await fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
+    });
+    if (res.ok) { setSchedDialogOpen(false); fetchSchedules(); }
+  };
+
+  const handleDeleteSched = async (id: number) => {
+    if (!confirm("Delete this schedule?")) return;
+    const token = localStorage.getItem("vendora_access");
+    await fetch(`${BASE_URL}/api/report-schedules/${id}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    fetchSchedules();
+  };
+
+  const handleRunNow = async (id: number) => {
+    setRunningId(id);
+    const token = localStorage.getItem("vendora_access");
+    const res = await fetch(`${BASE_URL}/api/report-schedules/${id}/run`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const data = await res.json();
+    setRunResult({ id, msg: data.message ?? "Done" });
+    setRunningId(null);
+    fetchSchedules();
+    setTimeout(() => setRunResult(null), 4000);
+  };
+
+  const toggleReportType = (val: string) => {
+    setSchedForm((f: any) => ({
+      ...f,
+      reportTypes: f.reportTypes.includes(val)
+        ? f.reportTypes.filter((t: string) => t !== val)
+        : [...f.reportTypes, val],
+    }));
+  };
+
   return (
     <Layout>
-      <PageHeader title="Reports & Analytics" subtitle="Export data and view embedded reports" />
+      <PageHeader title="Reports & Analytics" subtitle="Export data, schedule automated reports, and view embedded analytics" />
 
       <div className="p-6 space-y-5">
         {/* Summary strip */}
@@ -138,6 +218,7 @@ export default function ReportsPage() {
             <TabsTrigger value="vendors" className="gap-1.5"><Building2 className="w-3.5 h-3.5" />Vendors</TabsTrigger>
             <TabsTrigger value="tasks" className="gap-1.5"><ClipboardList className="w-3.5 h-3.5" />Tasks</TabsTrigger>
             <TabsTrigger value="audit" className="gap-1.5"><Shield className="w-3.5 h-3.5" />Audit Logs</TabsTrigger>
+            <TabsTrigger value="schedules" className="gap-1.5"><CalendarClock className="w-3.5 h-3.5" />Schedules {schedules.length > 0 && <span className="ml-0.5 bg-primary/20 text-primary rounded-full px-1.5 text-[10px]">{schedules.length}</span>}</TabsTrigger>
             {powerbiEnabled && (
               <TabsTrigger value="powerbi" className="gap-1.5"><BarChart3 className="w-3.5 h-3.5" />Power BI</TabsTrigger>
             )}
@@ -148,11 +229,8 @@ export default function ReportsPage() {
             <Card className="border-border">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="text-sm flex items-center gap-2">
-                    <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-                    Vendor Export
-                  </CardTitle>
-                  <Button size="sm" className="h-7 gap-1.5 text-xs" onClick={handleVendorExport}>
+                  <CardTitle className="text-sm flex items-center gap-2"><FileSpreadsheet className="w-4 h-4 text-emerald-600" />Vendor Export</CardTitle>
+                  <Button size="sm" className="h-7 gap-1.5 text-xs" onClick={() => handleExport("/api/reports/export/vendors", vendorFilters, "vendors")}>
                     <Download className="w-3.5 h-3.5" /> Export CSV
                   </Button>
                 </div>
@@ -178,52 +256,28 @@ export default function ReportsPage() {
                       <option value="blacklisted">Blacklisted</option>
                     </select>
                   </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">From Date</Label>
-                    <Input type="date" value={vendorFilters.date_from} onChange={e => setVendorFilters(f => ({ ...f, date_from: e.target.value }))} className="h-8 text-xs" />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">To Date</Label>
-                    <Input type="date" value={vendorFilters.date_to} onChange={e => setVendorFilters(f => ({ ...f, date_to: e.target.value }))} className="h-8 text-xs" />
-                  </div>
+                  <div className="space-y-1"><Label className="text-xs">From Date</Label><Input type="date" value={vendorFilters.date_from} onChange={e => setVendorFilters(f => ({ ...f, date_from: e.target.value }))} className="h-8 text-xs" /></div>
+                  <div className="space-y-1"><Label className="text-xs">To Date</Label><Input type="date" value={vendorFilters.date_to} onChange={e => setVendorFilters(f => ({ ...f, date_to: e.target.value }))} className="h-8 text-xs" /></div>
                 </div>
                 <div className="overflow-x-auto border border-border rounded-lg">
                   <table className="w-full text-xs">
-                    <thead>
-                      <tr className="bg-muted/30 border-b border-border">
-                        {["Vendor ID", "Company", "Category", "Status", "Contact", "Email", "Created"].map(h => (
-                          <th key={h} className="text-left px-3 py-2 font-medium text-muted-foreground">{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
+                    <thead><tr className="bg-muted/30 border-b border-border">{["Vendor ID", "Company", "Category", "Status", "Contact", "Email", "Created"].map(h => <th key={h} className="text-left px-3 py-2 font-medium text-muted-foreground">{h}</th>)}</tr></thead>
                     <tbody className="divide-y divide-border">
                       {vendors.slice(0, 20).map((v: any) => (
                         <tr key={v.id} className="hover:bg-muted/20">
                           <td className="px-3 py-2 font-mono text-[10px]">{v.vendorId}</td>
                           <td className="px-3 py-2 font-medium">{v.companyName}</td>
                           <td className="px-3 py-2 capitalize">{v.category}</td>
-                          <td className="px-3 py-2">
-                            <Badge variant="outline" className={cn("text-[10px]",
-                              v.approvalStatus === "approved" ? "text-emerald-700 bg-emerald-50 border-emerald-200" :
-                              v.approvalStatus === "rejected" ? "text-rose-700 bg-rose-50 border-rose-200" :
-                              "text-amber-700 bg-amber-50 border-amber-200"
-                            )}>{v.approvalStatus}</Badge>
-                          </td>
+                          <td className="px-3 py-2"><Badge variant="outline" className={cn("text-[10px]", v.approvalStatus === "approved" ? "text-emerald-700 bg-emerald-50 border-emerald-200" : v.approvalStatus === "rejected" ? "text-rose-700 bg-rose-50 border-rose-200" : "text-amber-700 bg-amber-50 border-amber-200")}>{v.approvalStatus}</Badge></td>
                           <td className="px-3 py-2">{v.contactPerson}</td>
                           <td className="px-3 py-2 text-muted-foreground">{v.email}</td>
                           <td className="px-3 py-2 text-muted-foreground">{v.createdAt ? new Date(v.createdAt).toLocaleDateString() : "—"}</td>
                         </tr>
                       ))}
-                      {vendors.length === 0 && (
-                        <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">No vendors found</td></tr>
-                      )}
+                      {vendors.length === 0 && <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">No vendors found</td></tr>}
                     </tbody>
                   </table>
-                  {vendors.length > 20 && (
-                    <p className="text-center text-xs text-muted-foreground py-2 border-t border-border">
-                      Showing 20 of {vendors.length} — export CSV for full data
-                    </p>
-                  )}
+                  {vendors.length > 20 && <p className="text-center text-xs text-muted-foreground py-2 border-t border-border">Showing 20 of {vendors.length} — export CSV for full data</p>}
                 </div>
               </CardContent>
             </Card>
@@ -234,88 +288,51 @@ export default function ReportsPage() {
             <Card className="border-border">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="text-sm flex items-center gap-2">
-                    <FileSpreadsheet className="w-4 h-4 text-blue-600" />
-                    Task Export
-                  </CardTitle>
-                  <Button size="sm" className="h-7 gap-1.5 text-xs" onClick={handleTaskExport}>
+                  <CardTitle className="text-sm flex items-center gap-2"><FileSpreadsheet className="w-4 h-4 text-blue-600" />Task Export</CardTitle>
+                  <Button size="sm" className="h-7 gap-1.5 text-xs" onClick={() => handleExport("/api/reports/export/tasks", taskFilters, "tasks")}>
                     <Download className="w-3.5 h-3.5" /> Export CSV
                   </Button>
                 </div>
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-                  <div className="space-y-1">
-                    <Label className="text-xs">Status</Label>
+                  <div className="space-y-1"><Label className="text-xs">Status</Label>
                     <select value={taskFilters.status} onChange={e => setTaskFilters(f => ({ ...f, status: e.target.value }))} className="w-full h-8 text-xs border border-border rounded px-2 bg-background">
                       <option value="">All Statuses</option>
-                      <option value="draft">Draft</option>
-                      <option value="open">Open</option>
-                      <option value="in_progress">In Progress</option>
-                      <option value="pending_approval">Pending Approval</option>
-                      <option value="approved">Approved</option>
-                      <option value="rejected">Rejected</option>
+                      <option value="draft">Draft</option><option value="open">Open</option>
+                      <option value="in_progress">In Progress</option><option value="pending_approval">Pending Approval</option>
+                      <option value="approved">Approved</option><option value="rejected">Rejected</option>
                     </select>
                   </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">Priority</Label>
+                  <div className="space-y-1"><Label className="text-xs">Priority</Label>
                     <select value={taskFilters.priority} onChange={e => setTaskFilters(f => ({ ...f, priority: e.target.value }))} className="w-full h-8 text-xs border border-border rounded px-2 bg-background">
                       <option value="">All Priorities</option>
-                      <option value="critical">Critical</option>
-                      <option value="high">High</option>
-                      <option value="medium">Medium</option>
-                      <option value="low">Low</option>
+                      <option value="critical">Critical</option><option value="high">High</option>
+                      <option value="medium">Medium</option><option value="low">Low</option>
                     </select>
                   </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">From Date</Label>
-                    <Input type="date" value={taskFilters.date_from} onChange={e => setTaskFilters(f => ({ ...f, date_from: e.target.value }))} className="h-8 text-xs" />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">To Date</Label>
-                    <Input type="date" value={taskFilters.date_to} onChange={e => setTaskFilters(f => ({ ...f, date_to: e.target.value }))} className="h-8 text-xs" />
-                  </div>
+                  <div className="space-y-1"><Label className="text-xs">From Date</Label><Input type="date" value={taskFilters.date_from} onChange={e => setTaskFilters(f => ({ ...f, date_from: e.target.value }))} className="h-8 text-xs" /></div>
+                  <div className="space-y-1"><Label className="text-xs">To Date</Label><Input type="date" value={taskFilters.date_to} onChange={e => setTaskFilters(f => ({ ...f, date_to: e.target.value }))} className="h-8 text-xs" /></div>
                 </div>
                 <div className="overflow-x-auto border border-border rounded-lg">
                   <table className="w-full text-xs">
-                    <thead>
-                      <tr className="bg-muted/30 border-b border-border">
-                        {["Task ID", "Title", "Status", "Priority", "SLA", "Due Date", "Created"].map(h => (
-                          <th key={h} className="text-left px-3 py-2 font-medium text-muted-foreground">{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
+                    <thead><tr className="bg-muted/30 border-b border-border">{["Task ID", "Title", "Status", "Priority", "SLA", "Due Date", "Created"].map(h => <th key={h} className="text-left px-3 py-2 font-medium text-muted-foreground">{h}</th>)}</tr></thead>
                     <tbody className="divide-y divide-border">
                       {tasks.slice(0, 20).map((t: any) => (
                         <tr key={t.id} className="hover:bg-muted/20">
                           <td className="px-3 py-2 font-mono text-[10px]">{t.taskId}</td>
                           <td className="px-3 py-2 font-medium max-w-48 truncate">{t.title}</td>
                           <td className="px-3 py-2 capitalize">{t.status?.replace(/_/g, " ")}</td>
-                          <td className="px-3 py-2">
-                            <Badge variant="outline" className={cn("text-[10px]",
-                              t.priority === "critical" ? "text-rose-700 bg-rose-50 border-rose-200" :
-                              t.priority === "high" ? "text-orange-700 bg-orange-50 border-orange-200" :
-                              t.priority === "medium" ? "text-amber-700 bg-amber-50 border-amber-200" :
-                              "text-slate-600 bg-slate-50 border-slate-200"
-                            )}>{t.priority}</Badge>
-                          </td>
-                          <td className="px-3 py-2">
-                            {t.slaBreached ? <span className="text-rose-600 font-medium">Breached</span> : <span className="text-emerald-600">OK</span>}
-                          </td>
+                          <td className="px-3 py-2"><Badge variant="outline" className={cn("text-[10px]", t.priority === "critical" ? "text-rose-700 bg-rose-50 border-rose-200" : t.priority === "high" ? "text-orange-700 bg-orange-50 border-orange-200" : t.priority === "medium" ? "text-amber-700 bg-amber-50 border-amber-200" : "text-slate-600 bg-slate-50 border-slate-200")}>{t.priority}</Badge></td>
+                          <td className="px-3 py-2">{t.slaBreached ? <span className="text-rose-600 font-medium">Breached</span> : <span className="text-emerald-600">OK</span>}</td>
                           <td className="px-3 py-2 text-muted-foreground">{t.dueDate ? new Date(t.dueDate).toLocaleDateString() : "—"}</td>
                           <td className="px-3 py-2 text-muted-foreground">{t.createdAt ? new Date(t.createdAt).toLocaleDateString() : "—"}</td>
                         </tr>
                       ))}
-                      {tasks.length === 0 && (
-                        <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">No tasks found</td></tr>
-                      )}
+                      {tasks.length === 0 && <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">No tasks found</td></tr>}
                     </tbody>
                   </table>
-                  {tasks.length > 20 && (
-                    <p className="text-center text-xs text-muted-foreground py-2 border-t border-border">
-                      Showing 20 of {tasks.length} — export CSV for full data
-                    </p>
-                  )}
+                  {tasks.length > 20 && <p className="text-center text-xs text-muted-foreground py-2 border-t border-border">Showing 20 of {tasks.length} — export CSV for full data</p>}
                 </div>
               </CardContent>
             </Card>
@@ -326,71 +343,128 @@ export default function ReportsPage() {
             <Card className="border-border">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="text-sm flex items-center gap-2">
-                    <FileSpreadsheet className="w-4 h-4 text-slate-600" />
-                    Audit Log Export
-                  </CardTitle>
-                  <Button size="sm" className="h-7 gap-1.5 text-xs" onClick={handleAuditExport}>
+                  <CardTitle className="text-sm flex items-center gap-2"><FileSpreadsheet className="w-4 h-4 text-slate-600" />Audit Log Export</CardTitle>
+                  <Button size="sm" className="h-7 gap-1.5 text-xs" onClick={() => handleExport("/api/reports/export/audit", auditFilters, "audit")}>
                     <Download className="w-3.5 h-3.5" /> Export CSV
                   </Button>
                 </div>
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-4">
-                  <div className="space-y-1">
-                    <Label className="text-xs">Entity Type</Label>
+                  <div className="space-y-1"><Label className="text-xs">Entity Type</Label>
                     <select value={auditFilters.entity_type} onChange={e => setAuditFilters(f => ({ ...f, entity_type: e.target.value }))} className="w-full h-8 text-xs border border-border rounded px-2 bg-background">
                       <option value="">All Entities</option>
-                      <option value="vendor">Vendor</option>
-                      <option value="task">Task</option>
-                      <option value="user">User</option>
-                      <option value="form">Form</option>
-                      <option value="settings">Settings</option>
+                      <option value="vendor">Vendor</option><option value="task">Task</option>
+                      <option value="user">User</option><option value="form">Form</option><option value="settings">Settings</option>
                     </select>
                   </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">From Date</Label>
-                    <Input type="date" value={auditFilters.date_from} onChange={e => setAuditFilters(f => ({ ...f, date_from: e.target.value }))} className="h-8 text-xs" />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">To Date</Label>
-                    <Input type="date" value={auditFilters.date_to} onChange={e => setAuditFilters(f => ({ ...f, date_to: e.target.value }))} className="h-8 text-xs" />
-                  </div>
+                  <div className="space-y-1"><Label className="text-xs">From Date</Label><Input type="date" value={auditFilters.date_from} onChange={e => setAuditFilters(f => ({ ...f, date_from: e.target.value }))} className="h-8 text-xs" /></div>
+                  <div className="space-y-1"><Label className="text-xs">To Date</Label><Input type="date" value={auditFilters.date_to} onChange={e => setAuditFilters(f => ({ ...f, date_to: e.target.value }))} className="h-8 text-xs" /></div>
                 </div>
                 <div className="overflow-x-auto border border-border rounded-lg">
                   <table className="w-full text-xs">
-                    <thead>
-                      <tr className="bg-muted/30 border-b border-border">
-                        {["Entity", "Action", "Description", "User", "Time"].map(h => (
-                          <th key={h} className="text-left px-3 py-2 font-medium text-muted-foreground">{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
+                    <thead><tr className="bg-muted/30 border-b border-border">{["Entity", "Action", "Description", "User", "Time"].map(h => <th key={h} className="text-left px-3 py-2 font-medium text-muted-foreground">{h}</th>)}</tr></thead>
                     <tbody className="divide-y divide-border">
                       {auditLogs.map((l: any) => (
                         <tr key={l.id} className="hover:bg-muted/20">
-                          <td className="px-3 py-2">
-                            <span className="capitalize">{l.entityType}</span>
-                            <span className="text-muted-foreground ml-1">#{l.entityId}</span>
-                          </td>
-                          <td className="px-3 py-2">
-                            <Badge variant="outline" className="text-[10px] capitalize">{l.action}</Badge>
-                          </td>
+                          <td className="px-3 py-2"><span className="capitalize">{l.entityType}</span><span className="text-muted-foreground ml-1">#{l.entityId}</span></td>
+                          <td className="px-3 py-2"><Badge variant="outline" className="text-[10px] capitalize">{l.action}</Badge></td>
                           <td className="px-3 py-2 max-w-64 truncate text-muted-foreground">{l.description}</td>
                           <td className="px-3 py-2">{l.userName ?? "System"}</td>
-                          <td className="px-3 py-2 text-muted-foreground text-[10px]">
-                            {l.createdAt ? new Date(l.createdAt).toLocaleString() : "—"}
-                          </td>
+                          <td className="px-3 py-2 text-muted-foreground text-[10px]">{l.createdAt ? new Date(l.createdAt).toLocaleString() : "—"}</td>
                         </tr>
                       ))}
-                      {auditLogs.length === 0 && (
-                        <tr><td colSpan={5} className="text-center py-8 text-muted-foreground">No audit logs</td></tr>
-                      )}
+                      {auditLogs.length === 0 && <tr><td colSpan={5} className="text-center py-8 text-muted-foreground">No audit logs</td></tr>}
                     </tbody>
                   </table>
                 </div>
               </CardContent>
             </Card>
+          </TabsContent>
+
+          {/* SCHEDULES TAB */}
+          <TabsContent value="schedules" className="mt-4">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium">Automated Report Schedules</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Reports are generated and emailed automatically. Requires SMTP to be configured in Settings → Email.</p>
+                </div>
+                <Button size="sm" className="gap-1.5" onClick={openCreateSched}>
+                  <Plus className="w-3.5 h-3.5" /> New Schedule
+                </Button>
+              </div>
+
+              {schedLoading ? (
+                <div className="flex items-center justify-center h-32 text-muted-foreground text-sm gap-2">
+                  <RefreshCw className="w-4 h-4 animate-spin" /> Loading schedules...
+                </div>
+              ) : schedules.length === 0 ? (
+                <div className="border-2 border-dashed border-border rounded-lg p-10 text-center">
+                  <CalendarClock className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3" />
+                  <p className="text-sm font-medium text-muted-foreground">No schedules yet</p>
+                  <p className="text-xs text-muted-foreground mt-1">Create a schedule to automatically email reports to your team</p>
+                  <Button size="sm" variant="outline" className="mt-4 gap-1.5" onClick={openCreateSched}>
+                    <Plus className="w-3.5 h-3.5" /> Create First Schedule
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {schedules.map(s => {
+                    const freqCfg = FREQ_LABELS[s.frequency] ?? { label: s.frequency, color: "text-slate-600 bg-slate-50 border-slate-200" };
+                    const isRunning = runningId === s.id;
+                    const result = runResult?.id === s.id ? runResult : null;
+                    return (
+                      <Card key={s.id} className="border-border">
+                        <CardContent className="px-4 py-3">
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <p className="font-medium text-sm">{s.name}</p>
+                                <Badge variant="outline" className={cn("text-[10px]", freqCfg.color)}>{freqCfg.label}</Badge>
+                                {!s.isActive && <Badge variant="outline" className="text-[10px] text-slate-500">Paused</Badge>}
+                              </div>
+                              <div className="flex flex-wrap gap-1 mt-1.5">
+                                {(s.reportTypes || []).map((t: string) => {
+                                  const opt = REPORT_TYPE_OPTIONS.find(o => o.value === t);
+                                  return <span key={t} className={cn("text-[10px] px-1.5 py-0.5 rounded border", opt?.color ?? "text-slate-600 bg-slate-50 border-slate-200")}>{opt?.label ?? t}</span>;
+                                })}
+                              </div>
+                              <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                                <span className="flex items-center gap-1"><Mail className="w-3 h-3" />{(s.recipients || []).join(", ")}</span>
+                                {s.nextRunAt && <span className="flex items-center gap-1"><Clock className="w-3 h-3" />Next: {new Date(s.nextRunAt).toLocaleDateString()}</span>}
+                                {s.lastRunAt && <span className="flex items-center gap-1"><CheckCircle2 className="w-3 h-3 text-emerald-500" />Last: {new Date(s.lastRunAt).toLocaleString()}</span>}
+                              </div>
+                              {result && (
+                                <p className="text-xs text-emerald-600 mt-1 flex items-center gap-1">
+                                  <CheckCircle2 className="w-3 h-3" />{result.msg}
+                                </p>
+                              )}
+                            </div>
+                            <div className="flex gap-1.5 shrink-0">
+                              <button
+                                onClick={() => handleRunNow(s.id)}
+                                disabled={isRunning}
+                                className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-primary"
+                                title="Run now"
+                              >
+                                {isRunning ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
+                              </button>
+                              <button onClick={() => openEditSched(s)} className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground" title="Edit">
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button onClick={() => handleDeleteSched(s.id)} className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-destructive" title="Delete">
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </TabsContent>
 
           {/* POWER BI TAB */}
@@ -399,28 +473,17 @@ export default function ReportsPage() {
               <Card className="border-border">
                 <CardHeader className="pb-3">
                   <div className="flex items-center justify-between">
-                    <CardTitle className="text-sm flex items-center gap-2">
-                      <BarChart3 className="w-4 h-4 text-amber-600" />
-                      Power BI Report
-                    </CardTitle>
+                    <CardTitle className="text-sm flex items-center gap-2"><BarChart3 className="w-4 h-4 text-amber-600" />Power BI Report</CardTitle>
                     {powerbiEmbedUrl && (
                       <a href={powerbiEmbedUrl} target="_blank" rel="noopener noreferrer">
-                        <Button size="sm" variant="outline" className="h-7 gap-1.5 text-xs">
-                          <ExternalLink className="w-3.5 h-3.5" /> Open in Power BI
-                        </Button>
+                        <Button size="sm" variant="outline" className="h-7 gap-1.5 text-xs"><ExternalLink className="w-3.5 h-3.5" /> Open in Power BI</Button>
                       </a>
                     )}
                   </div>
                 </CardHeader>
                 <CardContent>
                   {powerbiEmbedUrl ? (
-                    <iframe
-                      title="Power BI Report"
-                      src={powerbiEmbedUrl}
-                      className="w-full rounded-lg border border-border"
-                      style={{ height: "600px" }}
-                      allowFullScreen
-                    />
+                    <iframe title="Power BI Report" src={powerbiEmbedUrl} className="w-full rounded-lg border border-border" style={{ height: "600px" }} allowFullScreen />
                   ) : (
                     <div className="flex flex-col items-center justify-center h-64 border-2 border-dashed border-border rounded-lg">
                       <BarChart3 className="w-10 h-10 text-muted-foreground/40 mb-3" />
@@ -434,6 +497,101 @@ export default function ReportsPage() {
           )}
         </Tabs>
       </div>
+
+      {/* Schedule Dialog */}
+      <Dialog open={schedDialogOpen} onOpenChange={setSchedDialogOpen}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{editingSched ? "Edit Schedule" : "New Report Schedule"}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSaveSched} className="space-y-4 pt-1">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Schedule Name *</Label>
+              <Input value={schedForm.name} onChange={e => setSchedForm((f: any) => ({ ...f, name: e.target.value }))} placeholder="e.g. Weekly Vendor Summary" required />
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-xs">Frequency *</Label>
+              <div className="grid grid-cols-3 gap-2">
+                {[{ value: "daily", label: "Daily", desc: "Every day at 6 AM" }, { value: "weekly", label: "Weekly", desc: "Once per week" }, { value: "quarterly", label: "Quarterly", desc: "Once per quarter" }].map(({ value, label, desc }) => (
+                  <button key={value} type="button" onClick={() => setSchedForm((f: any) => ({ ...f, frequency: value }))}
+                    className={cn("p-3 rounded-lg border text-left transition-all", schedForm.frequency === value ? "border-primary bg-primary/5" : "border-border hover:border-primary/50")}>
+                    <p className="text-xs font-semibold">{label}</p>
+                    <p className="text-[10px] text-muted-foreground mt-0.5">{desc}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {schedForm.frequency === "weekly" && (
+              <div className="space-y-1.5">
+                <Label className="text-xs">Day of Week</Label>
+                <select value={schedForm.dayOfWeek} onChange={e => setSchedForm((f: any) => ({ ...f, dayOfWeek: parseInt(e.target.value) }))} className="w-full h-9 text-sm border border-border rounded px-2 bg-background">
+                  {DOW_LABELS.map((d, i) => <option key={i} value={i}>{d}</option>)}
+                </select>
+              </div>
+            )}
+
+            {schedForm.frequency === "quarterly" && (
+              <div className="space-y-1.5">
+                <Label className="text-xs">Day of Month (1–28)</Label>
+                <Input type="number" min={1} max={28} value={schedForm.dayOfMonth} onChange={e => setSchedForm((f: any) => ({ ...f, dayOfMonth: parseInt(e.target.value) }))} />
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <Label className="text-xs">Report Types *</Label>
+              <div className="flex gap-2 flex-wrap">
+                {REPORT_TYPE_OPTIONS.map(opt => (
+                  <button key={opt.value} type="button" onClick={() => toggleReportType(opt.value)}
+                    className={cn("px-3 py-1.5 rounded-lg border text-xs font-medium transition-all", schedForm.reportTypes.includes(opt.value) ? opt.color + " border-current" : "border-border text-muted-foreground hover:border-primary/50")}>
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-xs">Recipients *</Label>
+              <div className="space-y-2">
+                {schedForm.recipients.map((r: string, i: number) => (
+                  <div key={i} className="flex gap-2">
+                    <Input
+                      type="email"
+                      value={r}
+                      onChange={e => {
+                        const updated = [...schedForm.recipients];
+                        updated[i] = e.target.value;
+                        setSchedForm((f: any) => ({ ...f, recipients: updated }));
+                      }}
+                      placeholder="email@company.com"
+                      className="flex-1"
+                    />
+                    {schedForm.recipients.length > 1 && (
+                      <button type="button" onClick={() => setSchedForm((f: any) => ({ ...f, recipients: f.recipients.filter((_: any, j: number) => j !== i) }))}
+                        className="p-2 rounded hover:bg-muted text-muted-foreground hover:text-destructive">
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+                <Button type="button" variant="outline" size="sm" className="gap-1.5 h-7 text-xs"
+                  onClick={() => setSchedForm((f: any) => ({ ...f, recipients: [...f.recipients, ""] }))}>
+                  <Plus className="w-3 h-3" /> Add Recipient
+                </Button>
+              </div>
+            </div>
+
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setSchedDialogOpen(false)}>Cancel</Button>
+              <Button type="submit" className="gap-1.5">
+                <CalendarClock className="w-3.5 h-3.5" />
+                {editingSched ? "Update Schedule" : "Create Schedule"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </Layout>
   );
 }

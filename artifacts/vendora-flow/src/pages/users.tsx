@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Layout, PageHeader } from "@/components/layout";
 import {
-  useListUsers, useCreateUser, useUpdateUser, useDeleteUser
+  useListUsers, useInviteUser, useUpdateUser, useDeleteUser
 } from "@workspace/api-client-react";
 import { useListDepartments } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -13,19 +13,12 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   UserPlus, Search, Pencil, Trash2, ShieldCheck,
-  Mail, User, Building2, CheckCircle2, XCircle, Clock
+  Mail, User, Building2, CheckCircle2, XCircle, Clock,
+  RefreshCw
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const ROLES = [
-  { value: "super_admin", label: "Super Admin" },
-  { value: "ops_team", label: "Ops Team" },
-  { value: "legal", label: "Legal" },
-  { value: "finance", label: "Finance" },
-  { value: "security", label: "Security" },
-  { value: "it", label: "IT" },
-  { value: "viewer", label: "Viewer" },
-];
+const BASE_URL = import.meta.env.BASE_URL?.replace(/\/$/, "") ?? "";
 
 const STATUS_CONFIG: Record<string, { label: string; icon: any; cls: string }> = {
   active: { label: "Active", icon: CheckCircle2, cls: "text-emerald-600 bg-emerald-50 border-emerald-200" },
@@ -33,7 +26,7 @@ const STATUS_CONFIG: Record<string, { label: string; icon: any; cls: string }> =
   invited: { label: "Invited", icon: Clock, cls: "text-amber-600 bg-amber-50 border-amber-200" },
 };
 
-const ROLE_COLORS: Record<string, string> = {
+const DEFAULT_ROLE_COLORS: Record<string, string> = {
   super_admin: "text-purple-700 bg-purple-50 border-purple-200",
   ops_team: "text-blue-700 bg-blue-50 border-blue-200",
   legal: "text-indigo-700 bg-indigo-50 border-indigo-200",
@@ -43,18 +36,32 @@ const ROLE_COLORS: Record<string, string> = {
   viewer: "text-slate-600 bg-slate-50 border-slate-200",
 };
 
+const ROLE_COLOR_CYCLE = [
+  "text-violet-700 bg-violet-50 border-violet-200",
+  "text-teal-700 bg-teal-50 border-teal-200",
+  "text-orange-700 bg-orange-50 border-orange-200",
+  "text-pink-700 bg-pink-50 border-pink-200",
+  "text-lime-700 bg-lime-50 border-lime-200",
+];
+
+function getRoleColor(role: string, index: number): string {
+  return DEFAULT_ROLE_COLORS[role] ?? ROLE_COLOR_CYCLE[index % ROLE_COLOR_CYCLE.length];
+}
+
 export default function UsersPage() {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [inviteOpen, setInviteOpen] = useState(false);
   const [editUser, setEditUser] = useState<any>(null);
-  const [form, setForm] = useState({ name: "", email: "", password: "TempPass@123", role: "viewer", departmentId: "" });
+  const [form, setForm] = useState({ name: "", email: "", role: "viewer", departmentId: "", tempPassword: "" });
   const [editForm, setEditForm] = useState<any>({});
   const [page, setPage] = useState(1);
+  const [roles, setRoles] = useState<{ value: string; label: string }[]>([]);
+  const [inviteResult, setInviteResult] = useState<{ success: boolean; message: string } | null>(null);
 
   const { data, refetch } = useListUsers({ page, limit: 20, search: search || undefined, role: roleFilter || undefined } as any, { query: { keepPreviousData: true } as any });
   const { data: depts } = useListDepartments({} as any);
-  const createUser = useCreateUser();
+  const inviteUser = useInviteUser();
   const updateUser = useUpdateUser();
   const deleteUser = useDeleteUser();
 
@@ -62,12 +69,53 @@ export default function UsersPage() {
   const meta = data?.meta;
   const deptList = (depts as any)?.data ?? [];
 
-  const handleCreate = async (e: React.FormEvent) => {
+  // Load dynamic roles from API
+  useEffect(() => {
+    const token = localStorage.getItem("vendora_access");
+    fetch(`${BASE_URL}/api/roles`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => r.ok ? r.json() : [])
+      .then((list: any[]) => {
+        setRoles(list.map((r: any) => ({ value: r.name, label: r.displayName })));
+      })
+      .catch(() => {
+        setRoles([
+          { value: "super_admin", label: "Super Admin" },
+          { value: "ops_team", label: "Ops Team" },
+          { value: "legal", label: "Legal" },
+          { value: "finance", label: "Finance" },
+          { value: "security", label: "Security" },
+          { value: "it", label: "IT" },
+          { value: "viewer", label: "Viewer" },
+        ]);
+      });
+  }, []);
+
+  // Set default role when roles load
+  useEffect(() => {
+    if (roles.length > 0 && form.role === "viewer") {
+      setForm(f => ({ ...f, role: roles[roles.length - 1]?.value ?? "viewer" }));
+    }
+  }, [roles]);
+
+  const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
-    await createUser.mutateAsync({ data: { ...form, departmentId: form.departmentId ? parseInt(form.departmentId) : undefined } as any });
-    setInviteOpen(false);
-    setForm({ name: "", email: "", password: "TempPass@123", role: "viewer", departmentId: "" });
-    refetch();
+    setInviteResult(null);
+    try {
+      await inviteUser.mutateAsync({
+        data: {
+          name: form.name,
+          email: form.email,
+          role: form.role,
+          departmentId: form.departmentId ? parseInt(form.departmentId) : undefined,
+          tempPassword: form.tempPassword || undefined,
+        } as any
+      });
+      setInviteOpen(false);
+      setForm({ name: "", email: "", role: roles[roles.length - 1]?.value ?? "viewer", departmentId: "", tempPassword: "" });
+      refetch();
+    } catch (err: any) {
+      setInviteResult({ success: false, message: err?.data?.detail ?? "Failed to invite user" });
+    }
   };
 
   const handleEdit = (u: any) => {
@@ -89,6 +137,7 @@ export default function UsersPage() {
   };
 
   const initials = (name: string) => name?.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2) ?? "U";
+  const getRoleLabel = (role: string) => roles.find(r => r.value === role)?.label ?? role.replace(/_/g, " ");
 
   return (
     <Layout>
@@ -96,7 +145,7 @@ export default function UsersPage() {
         title="User Management"
         subtitle="Invite, assign roles, and manage your team"
         action={
-          <Button size="sm" className="gap-1.5" onClick={() => setInviteOpen(true)}>
+          <Button size="sm" className="gap-1.5" onClick={() => { setInviteResult(null); setInviteOpen(true); }}>
             <UserPlus className="w-3.5 h-3.5" /> Invite User
           </Button>
         }
@@ -120,7 +169,7 @@ export default function UsersPage() {
             className="h-9 text-sm border border-border rounded px-3 bg-background"
           >
             <option value="">All Roles</option>
-            {ROLES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+            {roles.map((r, i) => <option key={r.value} value={r.value}>{r.label}</option>)}
           </select>
         </div>
 
@@ -165,7 +214,7 @@ export default function UsersPage() {
                   <tr>
                     <td colSpan={6} className="text-center py-12 text-muted-foreground text-sm">No users found</td>
                   </tr>
-                ) : users.map((u: any) => {
+                ) : users.map((u: any, idx: number) => {
                   const statusCfg = STATUS_CONFIG[u.status] ?? STATUS_CONFIG.inactive;
                   const StatusIcon = statusCfg.icon;
                   return (
@@ -184,9 +233,9 @@ export default function UsersPage() {
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <Badge variant="outline" className={cn("text-xs capitalize", ROLE_COLORS[u.role] ?? "")}>
+                        <Badge variant="outline" className={cn("text-xs capitalize", getRoleColor(u.role, idx))}>
                           <ShieldCheck className="w-3 h-3 mr-1" />
-                          {u.role?.replace(/_/g, " ")}
+                          {getRoleLabel(u.role)}
                         </Badge>
                       </td>
                       <td className="px-4 py-3 text-sm text-muted-foreground">
@@ -232,14 +281,14 @@ export default function UsersPage() {
       </div>
 
       {/* Invite User Dialog */}
-      <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+      <Dialog open={inviteOpen} onOpenChange={v => { setInviteOpen(v); setInviteResult(null); }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <UserPlus className="w-4 h-4 text-primary" /> Invite New User
             </DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleCreate} className="space-y-3 pt-1">
+          <form onSubmit={handleInvite} className="space-y-3 pt-1">
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2 space-y-1.5">
                 <Label className="text-xs">Full Name *</Label>
@@ -252,7 +301,7 @@ export default function UsersPage() {
               <div className="space-y-1.5">
                 <Label className="text-xs">Role *</Label>
                 <select value={form.role} onChange={e => setForm(f => ({ ...f, role: e.target.value }))} className="w-full h-9 text-sm border border-border rounded px-2 bg-background">
-                  {ROLES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+                  {roles.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
                 </select>
               </div>
               <div className="space-y-1.5">
@@ -264,14 +313,27 @@ export default function UsersPage() {
               </div>
               <div className="col-span-2 space-y-1.5">
                 <Label className="text-xs">Temporary Password</Label>
-                <Input value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} placeholder="Leave blank to auto-generate" />
-                <p className="text-[10px] text-muted-foreground">User will need to change this on first login</p>
+                <Input
+                  value={form.tempPassword}
+                  onChange={e => setForm(f => ({ ...f, tempPassword: e.target.value }))}
+                  placeholder="Leave blank to auto-generate"
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  A welcome email with login credentials will be sent if SMTP is configured under Settings → Email.
+                </p>
               </div>
             </div>
+
+            {inviteResult && (
+              <div className={cn("px-3 py-2 rounded text-sm", inviteResult.success ? "bg-emerald-50 text-emerald-700" : "bg-destructive/10 text-destructive")}>
+                {inviteResult.message}
+              </div>
+            )}
+
             <DialogFooter className="pt-2">
               <Button type="button" variant="outline" onClick={() => setInviteOpen(false)}>Cancel</Button>
-              <Button type="submit" disabled={createUser.isPending}>
-                {createUser.isPending ? "Inviting..." : "Send Invite"}
+              <Button type="submit" disabled={inviteUser.isPending} className="gap-1.5">
+                {inviteUser.isPending ? <><RefreshCw className="w-3.5 h-3.5 animate-spin" /> Inviting...</> : <><Mail className="w-3.5 h-3.5" /> Send Invite</>}
               </Button>
             </DialogFooter>
           </form>
@@ -300,7 +362,7 @@ export default function UsersPage() {
               <div className="space-y-1.5">
                 <Label className="text-xs">Role</Label>
                 <select value={editForm.role} onChange={e => setEditForm((f: any) => ({ ...f, role: e.target.value }))} className="w-full h-9 text-sm border border-border rounded px-2 bg-background">
-                  {ROLES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+                  {roles.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
                 </select>
               </div>
               <div className="space-y-1.5">

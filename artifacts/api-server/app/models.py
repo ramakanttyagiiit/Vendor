@@ -142,14 +142,14 @@ class AppSettings(Base):
     max_file_upload_mb = Column(Integer, nullable=False, default=10)
     session_timeout_minutes = Column(Integer, nullable=False, default=60)
     # Login / SSO
-    login_mode = Column(String, nullable=False, default="password")  # password | sso | both
+    login_mode = Column(String, nullable=False, default="password")
     sso_enabled = Column(Boolean, nullable=False, default=False)
-    sso_provider = Column(String, nullable=True)  # google | microsoft | saml | okta
+    sso_provider = Column(String, nullable=True)
     sso_client_id = Column(String, nullable=True)
     sso_client_secret = Column(String, nullable=True)
     sso_metadata_url = Column(String, nullable=True)
     sso_redirect_url = Column(String, nullable=True)
-    # Landing page customization
+    # Landing page
     landing_quote_text = Column(Text, nullable=True, default="The platform that transformed how we onboard and manage our vendor ecosystem — from weeks to days.")
     landing_quote_author = Column(String, nullable=True, default="Rahul Mehta")
     landing_quote_author_title = Column(String, nullable=True, default="VP Procurement, Infosys")
@@ -159,6 +159,15 @@ class AppSettings(Base):
     powerbi_report_id = Column(String, nullable=True)
     powerbi_embed_url = Column(String, nullable=True)
     powerbi_access_token = Column(String, nullable=True)
+    # SMTP / Email
+    smtp_enabled = Column(Boolean, nullable=False, default=False)
+    smtp_host = Column(String, nullable=True)
+    smtp_port = Column(Integer, nullable=True, default=587)
+    smtp_username = Column(String, nullable=True)
+    smtp_password = Column(String, nullable=True)
+    smtp_from_email = Column(String, nullable=True)
+    smtp_from_name = Column(String, nullable=True)
+    smtp_use_tls = Column(Boolean, nullable=False, default=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
@@ -203,3 +212,39 @@ class AuditLog(Base):
     ip_address = Column(String, nullable=True)
     description = Column(Text, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class Role(Base):
+    __tablename__ = "roles"
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False, unique=True, index=True)
+    display_name = Column(String, nullable=False)
+    description = Column(String, nullable=True)
+    is_system = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class RolePermission(Base):
+    __tablename__ = "role_permissions"
+    id = Column(Integer, primary_key=True, index=True)
+    role_name = Column(String, ForeignKey("roles.name"), nullable=False, index=True)
+    permission_key = Column(String, nullable=False)
+    can_access = Column(Boolean, nullable=False, default=True)
+
+
+class ReportSchedule(Base):
+    __tablename__ = "report_schedules"
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False)
+    frequency = Column(String, nullable=False)  # daily | weekly | quarterly
+    day_of_week = Column(Integer, nullable=True)   # 0=Mon, 6=Sun
+    day_of_month = Column(Integer, nullable=True)  # 1-28
+    report_types = Column(JSON, nullable=False, default=list)  # ["vendors","tasks","audit"]
+    recipients = Column(JSON, nullable=False, default=list)
+    is_active = Column(Boolean, nullable=False, default=True)
+    next_run_at = Column(DateTime(timezone=True), nullable=True)
+    last_run_at = Column(DateTime(timezone=True), nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

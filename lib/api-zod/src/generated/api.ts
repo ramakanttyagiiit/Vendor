@@ -1481,6 +1481,13 @@ export const GetSettingsResponse = zod.object({
   powerbiWorkspaceId: zod.string().nullish(),
   powerbiReportId: zod.string().nullish(),
   powerbiEmbedUrl: zod.string().nullish(),
+  smtpEnabled: zod.boolean(),
+  smtpHost: zod.string().nullish(),
+  smtpPort: zod.number().nullish(),
+  smtpUsername: zod.string().nullish(),
+  smtpFromEmail: zod.string().nullish(),
+  smtpFromName: zod.string().nullish(),
+  smtpUseTls: zod.boolean(),
   updatedAt: zod.coerce.date(),
 });
 
@@ -1513,6 +1520,14 @@ export const UpdateSettingsBody = zod.object({
   powerbiReportId: zod.string().optional(),
   powerbiEmbedUrl: zod.string().optional(),
   powerbiAccessToken: zod.string().optional(),
+  smtpEnabled: zod.boolean().optional(),
+  smtpHost: zod.string().optional(),
+  smtpPort: zod.number().optional(),
+  smtpUsername: zod.string().optional(),
+  smtpPassword: zod.string().optional(),
+  smtpFromEmail: zod.string().optional(),
+  smtpFromName: zod.string().optional(),
+  smtpUseTls: zod.boolean().optional(),
 });
 
 export const UpdateSettingsResponse = zod.object({
@@ -1540,6 +1555,13 @@ export const UpdateSettingsResponse = zod.object({
   powerbiWorkspaceId: zod.string().nullish(),
   powerbiReportId: zod.string().nullish(),
   powerbiEmbedUrl: zod.string().nullish(),
+  smtpEnabled: zod.boolean(),
+  smtpHost: zod.string().nullish(),
+  smtpPort: zod.number().nullish(),
+  smtpUsername: zod.string().nullish(),
+  smtpFromEmail: zod.string().nullish(),
+  smtpFromName: zod.string().nullish(),
+  smtpUseTls: zod.boolean(),
   updatedAt: zod.coerce.date(),
 });
 
@@ -1662,6 +1684,183 @@ export const ExportAuditQueryParams = zod.object({
   entity_type: zod.coerce.string().optional(),
   date_from: zod.coerce.string().optional(),
   date_to: zod.coerce.string().optional(),
+});
+
+/**
+ * @summary List all roles
+ */
+export const ListRolesResponseItem = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  displayName: zod.string(),
+  description: zod.string().nullish(),
+  isSystem: zod.boolean(),
+  permissions: zod.array(zod.string()),
+  createdAt: zod.coerce.date(),
+});
+export const ListRolesResponse = zod.array(ListRolesResponseItem);
+
+/**
+ * @summary Create a role
+ */
+export const CreateRoleBody = zod.object({
+  name: zod.string(),
+  displayName: zod.string(),
+  description: zod.string().optional(),
+  permissions: zod.array(zod.string()).optional(),
+});
+
+/**
+ * @summary Update a role
+ */
+export const UpdateRoleParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateRoleBody = zod.object({
+  displayName: zod.string().optional(),
+  description: zod.string().optional(),
+});
+
+export const UpdateRoleResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  displayName: zod.string(),
+  description: zod.string().nullish(),
+  isSystem: zod.boolean(),
+  permissions: zod.array(zod.string()),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Delete a role
+ */
+export const DeleteRoleParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Get permissions for a role
+ */
+export const GetRolePermissionsParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetRolePermissionsResponseItem = zod.object({
+  key: zod.string(),
+  canAccess: zod.boolean(),
+});
+export const GetRolePermissionsResponse = zod.array(
+  GetRolePermissionsResponseItem,
+);
+
+/**
+ * @summary Set permissions for a role
+ */
+export const SetRolePermissionsParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const SetRolePermissionsBody = zod.object({
+  permissions: zod.array(zod.string()),
+});
+
+export const SetRolePermissionsResponseItem = zod.object({
+  key: zod.string(),
+  canAccess: zod.boolean(),
+});
+export const SetRolePermissionsResponse = zod.array(
+  SetRolePermissionsResponseItem,
+);
+
+/**
+ * @summary List report schedules
+ */
+export const ListReportSchedulesResponseItem = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  frequency: zod.enum(["daily", "weekly", "quarterly"]),
+  dayOfWeek: zod.number().nullish(),
+  dayOfMonth: zod.number().nullish(),
+  reportTypes: zod.array(zod.string()),
+  recipients: zod.array(zod.string()),
+  isActive: zod.boolean(),
+  nextRunAt: zod.coerce.date().nullish(),
+  lastRunAt: zod.coerce.date().nullish(),
+  createdBy: zod.number().nullish(),
+  createdAt: zod.coerce.date(),
+});
+export const ListReportSchedulesResponse = zod.array(
+  ListReportSchedulesResponseItem,
+);
+
+/**
+ * @summary Create a report schedule
+ */
+export const CreateReportScheduleBody = zod.object({
+  name: zod.string(),
+  frequency: zod.enum(["daily", "weekly", "quarterly"]),
+  dayOfWeek: zod.number().optional(),
+  dayOfMonth: zod.number().optional(),
+  reportTypes: zod.array(zod.string()),
+  recipients: zod.array(zod.string()),
+});
+
+/**
+ * @summary Update a report schedule
+ */
+export const UpdateReportScheduleParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateReportScheduleBody = zod.object({
+  name: zod.string().optional(),
+  frequency: zod.string().optional(),
+  dayOfWeek: zod.number().optional(),
+  dayOfMonth: zod.number().optional(),
+  reportTypes: zod.array(zod.string()).optional(),
+  recipients: zod.array(zod.string()).optional(),
+  isActive: zod.boolean().optional(),
+});
+
+export const UpdateReportScheduleResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  frequency: zod.enum(["daily", "weekly", "quarterly"]),
+  dayOfWeek: zod.number().nullish(),
+  dayOfMonth: zod.number().nullish(),
+  reportTypes: zod.array(zod.string()),
+  recipients: zod.array(zod.string()),
+  isActive: zod.boolean(),
+  nextRunAt: zod.coerce.date().nullish(),
+  lastRunAt: zod.coerce.date().nullish(),
+  createdBy: zod.number().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Delete a report schedule
+ */
+export const DeleteReportScheduleParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Run a report schedule immediately
+ */
+export const RunReportScheduleParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const RunReportScheduleResponse = zod.object({
+  message: zod.string(),
+});
+
+/**
+ * @summary Send a test email to verify SMTP configuration
+ */
+export const TestSmtpResponse = zod.object({
+  message: zod.string(),
 });
 
 /**

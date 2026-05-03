@@ -1,12 +1,13 @@
 import secrets
 import string
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 from typing import Optional
 from .. import models, schemas
 from ..auth import get_current_user, hash_password, require_roles
 from ..database import get_db
 from ..utils import create_audit_log, paginate
+from .. import email_utils
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -66,6 +67,7 @@ def create_user(
 @router.post("/invite", response_model=schemas.UserOut, status_code=201)
 def invite_user(
     body: schemas.InviteUserBody,
+    request: Request,
     current_user: models.User = Depends(require_roles("super_admin", "ops_team")),
     db: Session = Depends(get_db),
 ):
@@ -92,9 +94,31 @@ def invite_user(
         entity_id=user.id,
     )
     db.add(notif)
-    create_audit_log(db, "user", user.id, "invited", current_user.id, description=f"User {user.name} invited")
+    create_audit_log(db, "user", user.id, "invited", current_user.id,
+                     description=f"User {user.name} invited")
     db.commit()
     db.refresh(user)
+
+    # Send welcome email if SMTP is configured
+    try:
+        settings = db.query(models.AppSettings).first()
+        if settings and settings.smtp_enabled and settings.smtp_host:
+            base_url = str(request.base_url).rstrip("/")
+            html = email_utils.invite_email_html(
+                app_name=settings.app_name,
+                name=user.name,
+                email=user.email,
+                temp_password=temp_pw,
+            )
+            email_utils.send_email(
+                settings=settings,
+                to_emails=[user.email],
+                subject=f"You've been invited to {settings.app_name}",
+                html_body=html,
+            )
+    except Exception as e:
+        pass  # email failure is non-fatal
+
     dept_map = _get_dept_map(db)
     return _build_user_out(user, dept_map.get(user.department_id))
 
@@ -121,7 +145,8 @@ def update_user(
     for field, val in body.model_dump(exclude_none=True).items():
         snake = _camel_to_snake(field)
         setattr(user, snake, val)
-    create_audit_log(db, "user", user.id, "updated", current_user.id, description=f"User {user.name} updated")
+    create_audit_log(db, "user", user.id, "updated", current_user.id,
+                     description=f"User {user.name} updated")
     db.commit()
     db.refresh(user)
     dept_map = _get_dept_map(db)

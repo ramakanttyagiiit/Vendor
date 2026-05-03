@@ -25,6 +25,9 @@ def get_sso_config(db: Session = Depends(get_db)):
         ssoRedirectUrl=settings.sso_redirect_url,
         appName=settings.app_name,
         logoUrl=settings.logo_url,
+        landingQuoteText=settings.landing_quote_text,
+        landingQuoteAuthor=settings.landing_quote_author,
+        landingQuoteAuthorTitle=settings.landing_quote_author_title,
     )
 
 
@@ -66,6 +69,10 @@ def update_settings(
         "powerbiEnabled": "powerbi_enabled", "powerbiWorkspaceId": "powerbi_workspace_id",
         "powerbiReportId": "powerbi_report_id", "powerbiEmbedUrl": "powerbi_embed_url",
         "powerbiAccessToken": "powerbi_access_token",
+        "smtpEnabled": "smtp_enabled", "smtpHost": "smtp_host",
+        "smtpPort": "smtp_port", "smtpUsername": "smtp_username",
+        "smtpPassword": "smtp_password", "smtpFromEmail": "smtp_from_email",
+        "smtpFromName": "smtp_from_name", "smtpUseTls": "smtp_use_tls",
     }
     for k, v in body.model_dump(exclude_none=True).items():
         snake = field_map.get(k, k)
@@ -75,6 +82,27 @@ def update_settings(
     db.commit()
     db.refresh(settings)
     return _to_out(settings)
+
+
+@router.post("/smtp/test")
+def test_smtp(
+    current_user: models.User = Depends(require_roles("super_admin")),
+    db: Session = Depends(get_db),
+):
+    from .. import email_utils
+    settings = db.query(models.AppSettings).first()
+    if not settings or not settings.smtp_host:
+        raise HTTPException(status_code=400, detail="SMTP not configured")
+    html = f"<p>This is a test email from <strong>{settings.app_name}</strong>. Your SMTP configuration is working correctly.</p>"
+    sent = email_utils.send_email(
+        settings=settings,
+        to_emails=[current_user.email],
+        subject=f"[{settings.app_name}] SMTP Test Email",
+        html_body=html,
+    )
+    if sent:
+        return {"message": f"Test email sent to {current_user.email}"}
+    raise HTTPException(status_code=502, detail="Failed to send test email. Check SMTP settings.")
 
 
 @router.get("/sla", response_model=list)
@@ -164,6 +192,13 @@ def _to_out(s: models.AppSettings) -> schemas.AppSettingsOut:
         powerbiWorkspaceId=s.powerbi_workspace_id,
         powerbiReportId=s.powerbi_report_id,
         powerbiEmbedUrl=s.powerbi_embed_url,
+        smtpEnabled=s.smtp_enabled or False,
+        smtpHost=s.smtp_host,
+        smtpPort=s.smtp_port,
+        smtpUsername=s.smtp_username,
+        smtpFromEmail=s.smtp_from_email,
+        smtpFromName=s.smtp_from_name,
+        smtpUseTls=s.smtp_use_tls if s.smtp_use_tls is not None else True,
         updatedAt=s.updated_at,
     )
 

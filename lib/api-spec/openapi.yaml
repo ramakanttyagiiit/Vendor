@@ -18,6 +18,8 @@ tags:
   - name: audit
   - name: settings
   - name: dashboard
+  - name: roles
+  - name: report-schedules
 
 paths:
   /healthz:
@@ -1381,6 +1383,255 @@ paths:
               schema:
                 type: string
 
+  # ── ROLES ─────────────────────────────────────────────────────────────────────
+  /roles:
+    get:
+      operationId: listRoles
+      tags: [roles]
+      summary: List all roles
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Role list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Role"
+
+    post:
+      operationId: createRole
+      tags: [roles]
+      summary: Create a role
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRoleBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Role"
+
+  /roles/{id}:
+    patch:
+      operationId: updateRole
+      tags: [roles]
+      summary: Update a role
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRoleBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Role"
+
+    delete:
+      operationId: deleteRole
+      tags: [roles]
+      summary: Delete a role
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /roles/{id}/permissions:
+    get:
+      operationId: getRolePermissions
+      tags: [roles]
+      summary: Get permissions for a role
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Permissions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Permission"
+
+    put:
+      operationId: setRolePermissions
+      tags: [roles]
+      summary: Set permissions for a role
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetPermissionsBody"
+      responses:
+        "200":
+          description: Updated permissions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Permission"
+
+  # ── REPORT SCHEDULES ─────────────────────────────────────────────────────────
+  /report-schedules:
+    get:
+      operationId: listReportSchedules
+      tags: [report-schedules]
+      summary: List report schedules
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Schedule list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReportSchedule"
+
+    post:
+      operationId: createReportSchedule
+      tags: [report-schedules]
+      summary: Create a report schedule
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReportScheduleBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSchedule"
+
+  /report-schedules/{id}:
+    patch:
+      operationId: updateReportSchedule
+      tags: [report-schedules]
+      summary: Update a report schedule
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateReportScheduleBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSchedule"
+
+    delete:
+      operationId: deleteReportSchedule
+      tags: [report-schedules]
+      summary: Delete a report schedule
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /report-schedules/{id}/run:
+    post:
+      operationId: runReportSchedule
+      tags: [report-schedules]
+      summary: Run a report schedule immediately
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Report sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /settings/smtp/test:
+    post:
+      operationId: testSmtp
+      tags: [settings]
+      summary: Send a test email to verify SMTP configuration
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Test sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
   # ── DASHBOARD ─────────────────────────────────────────────────────────────────
   /dashboard/summary:
     get:
@@ -2455,6 +2706,20 @@ components:
           type: ["string", "null"]
         powerbiEmbedUrl:
           type: ["string", "null"]
+        smtpEnabled:
+          type: boolean
+        smtpHost:
+          type: ["string", "null"]
+        smtpPort:
+          type: ["integer", "null"]
+        smtpUsername:
+          type: ["string", "null"]
+        smtpFromEmail:
+          type: ["string", "null"]
+        smtpFromName:
+          type: ["string", "null"]
+        smtpUseTls:
+          type: boolean
         updatedAt:
           type: string
           format: date-time
@@ -2470,6 +2735,8 @@ components:
         - loginMode
         - ssoEnabled
         - powerbiEnabled
+        - smtpEnabled
+        - smtpUseTls
         - updatedAt
 
     UpdateSettingsBody:
@@ -2525,6 +2792,22 @@ components:
           type: string
         powerbiAccessToken:
           type: string
+        smtpEnabled:
+          type: boolean
+        smtpHost:
+          type: string
+        smtpPort:
+          type: integer
+        smtpUsername:
+          type: string
+        smtpPassword:
+          type: string
+        smtpFromEmail:
+          type: string
+        smtpFromName:
+          type: string
+        smtpUseTls:
+          type: boolean
 
     SlaConfig:
       type: object
@@ -2756,3 +3039,171 @@ components:
         - blacklistedCount
         - pendingApproval
         - approvedThisMonth
+
+    # ── ROLES ────────────────────────────────────────────────────────────────────
+    Role:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        displayName:
+          type: string
+        description:
+          type: ["string", "null"]
+        isSystem:
+          type: boolean
+        permissions:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - displayName
+        - isSystem
+        - permissions
+        - createdAt
+
+    CreateRoleBody:
+      type: object
+      properties:
+        name:
+          type: string
+        displayName:
+          type: string
+        description:
+          type: string
+        permissions:
+          type: array
+          items:
+            type: string
+      required:
+        - name
+        - displayName
+
+    UpdateRoleBody:
+      type: object
+      properties:
+        displayName:
+          type: string
+        description:
+          type: string
+
+    Permission:
+      type: object
+      properties:
+        key:
+          type: string
+        canAccess:
+          type: boolean
+      required:
+        - key
+        - canAccess
+
+    SetPermissionsBody:
+      type: object
+      properties:
+        permissions:
+          type: array
+          items:
+            type: string
+      required:
+        - permissions
+
+    # ── REPORT SCHEDULES ─────────────────────────────────────────────────────────
+    ReportSchedule:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        frequency:
+          type: string
+          enum: [daily, weekly, quarterly]
+        dayOfWeek:
+          type: ["integer", "null"]
+        dayOfMonth:
+          type: ["integer", "null"]
+        reportTypes:
+          type: array
+          items:
+            type: string
+        recipients:
+          type: array
+          items:
+            type: string
+        isActive:
+          type: boolean
+        nextRunAt:
+          type: ["string", "null"]
+          format: date-time
+        lastRunAt:
+          type: ["string", "null"]
+          format: date-time
+        createdBy:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - frequency
+        - reportTypes
+        - recipients
+        - isActive
+        - createdAt
+
+    CreateReportScheduleBody:
+      type: object
+      properties:
+        name:
+          type: string
+        frequency:
+          type: string
+          enum: [daily, weekly, quarterly]
+        dayOfWeek:
+          type: integer
+        dayOfMonth:
+          type: integer
+        reportTypes:
+          type: array
+          items:
+            type: string
+        recipients:
+          type: array
+          items:
+            type: string
+      required:
+        - name
+        - frequency
+        - reportTypes
+        - recipients
+
+    UpdateReportScheduleBody:
+      type: object
+      properties:
+        name:
+          type: string
+        frequency:
+          type: string
+        dayOfWeek:
+          type: integer
+        dayOfMonth:
+          type: integer
+        reportTypes:
+          type: array
+          items:
+            type: string
+        recipients:
+          type: array
+          items:
+            type: string
+        isActive:
+          type: boolean

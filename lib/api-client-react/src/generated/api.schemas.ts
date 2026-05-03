@@ -640,6 +640,18 @@ export interface AppSettings {
   powerbiReportId?: string | null;
   /** @nullable */
   powerbiEmbedUrl?: string | null;
+  smtpEnabled: boolean;
+  /** @nullable */
+  smtpHost?: string | null;
+  /** @nullable */
+  smtpPort?: number | null;
+  /** @nullable */
+  smtpUsername?: string | null;
+  /** @nullable */
+  smtpFromEmail?: string | null;
+  /** @nullable */
+  smtpFromName?: string | null;
+  smtpUseTls: boolean;
   updatedAt: string;
 }
 
@@ -669,6 +681,14 @@ export interface UpdateSettingsBody {
   powerbiReportId?: string;
   powerbiEmbedUrl?: string;
   powerbiAccessToken?: string;
+  smtpEnabled?: boolean;
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpUsername?: string;
+  smtpPassword?: string;
+  smtpFromEmail?: string;
+  smtpFromName?: string;
+  smtpUseTls?: boolean;
 }
 
 export type SlaConfigConfigType =
@@ -772,6 +792,95 @@ export interface VendorStats {
   blacklistedCount: number;
   pendingApproval: number;
   approvedThisMonth: number;
+}
+
+export interface Role {
+  id: number;
+  name: string;
+  displayName: string;
+  /** @nullable */
+  description?: string | null;
+  isSystem: boolean;
+  permissions: string[];
+  createdAt: string;
+}
+
+export interface CreateRoleBody {
+  name: string;
+  displayName: string;
+  description?: string;
+  permissions?: string[];
+}
+
+export interface UpdateRoleBody {
+  displayName?: string;
+  description?: string;
+}
+
+export interface Permission {
+  key: string;
+  canAccess: boolean;
+}
+
+export interface SetPermissionsBody {
+  permissions: string[];
+}
+
+export type ReportScheduleFrequency =
+  (typeof ReportScheduleFrequency)[keyof typeof ReportScheduleFrequency];
+
+export const ReportScheduleFrequency = {
+  daily: "daily",
+  weekly: "weekly",
+  quarterly: "quarterly",
+} as const;
+
+export interface ReportSchedule {
+  id: number;
+  name: string;
+  frequency: ReportScheduleFrequency;
+  /** @nullable */
+  dayOfWeek?: number | null;
+  /** @nullable */
+  dayOfMonth?: number | null;
+  reportTypes: string[];
+  recipients: string[];
+  isActive: boolean;
+  /** @nullable */
+  nextRunAt?: string | null;
+  /** @nullable */
+  lastRunAt?: string | null;
+  /** @nullable */
+  createdBy?: number | null;
+  createdAt: string;
+}
+
+export type CreateReportScheduleBodyFrequency =
+  (typeof CreateReportScheduleBodyFrequency)[keyof typeof CreateReportScheduleBodyFrequency];
+
+export const CreateReportScheduleBodyFrequency = {
+  daily: "daily",
+  weekly: "weekly",
+  quarterly: "quarterly",
+} as const;
+
+export interface CreateReportScheduleBody {
+  name: string;
+  frequency: CreateReportScheduleBodyFrequency;
+  dayOfWeek?: number;
+  dayOfMonth?: number;
+  reportTypes: string[];
+  recipients: string[];
+}
+
+export interface UpdateReportScheduleBody {
+  name?: string;
+  frequency?: string;
+  dayOfWeek?: number;
+  dayOfMonth?: number;
+  reportTypes?: string[];
+  recipients?: string[];
+  isActive?: boolean;
 }
 
 export type ListUsersParams = {

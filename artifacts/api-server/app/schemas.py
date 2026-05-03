@@ -409,6 +409,13 @@ class AppSettingsOut(BaseModel):
     powerbiWorkspaceId: Optional[str] = None
     powerbiReportId: Optional[str] = None
     powerbiEmbedUrl: Optional[str] = None
+    smtpEnabled: bool = False
+    smtpHost: Optional[str] = None
+    smtpPort: Optional[int] = None
+    smtpUsername: Optional[str] = None
+    smtpFromEmail: Optional[str] = None
+    smtpFromName: Optional[str] = None
+    smtpUseTls: bool = True
     updatedAt: datetime
 
     class Config:
@@ -424,6 +431,9 @@ class SsoConfigOut(BaseModel):
     ssoRedirectUrl: Optional[str] = None
     appName: str
     logoUrl: Optional[str] = None
+    landingQuoteText: Optional[str] = None
+    landingQuoteAuthor: Optional[str] = None
+    landingQuoteAuthorTitle: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -455,6 +465,14 @@ class UpdateSettingsBody(BaseModel):
     powerbiReportId: Optional[str] = None
     powerbiEmbedUrl: Optional[str] = None
     powerbiAccessToken: Optional[str] = None
+    smtpEnabled: Optional[bool] = None
+    smtpHost: Optional[str] = None
+    smtpPort: Optional[int] = None
+    smtpUsername: Optional[str] = None
+    smtpPassword: Optional[str] = None
+    smtpFromEmail: Optional[str] = None
+    smtpFromName: Optional[str] = None
+    smtpUseTls: Optional[bool] = None
 
 
 class InviteUserBody(BaseModel):
@@ -463,6 +481,81 @@ class InviteUserBody(BaseModel):
     role: str
     departmentId: Optional[int] = None
     tempPassword: Optional[str] = None
+
+
+# ── ROLES ─────────────────────────────────────────────────────────────────────
+
+class RoleOut(BaseModel):
+    id: int
+    name: str
+    displayName: str
+    description: Optional[str] = None
+    isSystem: bool
+    permissions: List[str]
+    createdAt: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class CreateRoleBody(BaseModel):
+    name: str
+    displayName: str
+    description: Optional[str] = None
+    permissions: Optional[List[str]] = []
+
+
+class UpdateRoleBody(BaseModel):
+    displayName: Optional[str] = None
+    description: Optional[str] = None
+
+
+class PermissionOut(BaseModel):
+    key: str
+    canAccess: bool
+
+
+class SetPermissionsBody(BaseModel):
+    permissions: List[str]
+
+
+# ── REPORT SCHEDULES ──────────────────────────────────────────────────────────
+
+class ReportScheduleOut(BaseModel):
+    id: int
+    name: str
+    frequency: str
+    dayOfWeek: Optional[int] = None
+    dayOfMonth: Optional[int] = None
+    reportTypes: List[str]
+    recipients: List[str]
+    isActive: bool
+    nextRunAt: Optional[datetime] = None
+    lastRunAt: Optional[datetime] = None
+    createdBy: Optional[int] = None
+    createdAt: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class CreateReportScheduleBody(BaseModel):
+    name: str
+    frequency: str
+    dayOfWeek: Optional[int] = None
+    dayOfMonth: Optional[int] = None
+    reportTypes: List[str]
+    recipients: List[str]
+
+
+class UpdateReportScheduleBody(BaseModel):
+    name: Optional[str] = None
+    frequency: Optional[str] = None
+    dayOfWeek: Optional[int] = None
+    dayOfMonth: Optional[int] = None
+    reportTypes: Optional[List[str]] = None
+    recipients: Optional[List[str]] = None
+    isActive: Optional[bool] = None
 
 
 class ReportSummary(BaseModel):

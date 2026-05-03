@@ -1,4 +1,5 @@
 import os
+import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -6,13 +7,20 @@ from fastapi.responses import JSONResponse
 
 from .database import engine, Base
 from . import models
-from .routers import auth, users, vendors, forms, tasks, departments, notifications, audit, settings, dashboard, reports
+from .routers import (
+    auth, users, vendors, forms, tasks, departments,
+    notifications, audit, settings, dashboard, reports,
+    roles, report_schedules,
+)
 from .auth import hash_password
+
+logger = logging.getLogger(__name__)
 
 
 def seed_initial_data():
     from sqlalchemy.orm import Session
     from .utils import create_audit_log
+    from .routers.roles import seed_default_roles
 
     db = Session(bind=engine)
     try:
@@ -36,6 +44,9 @@ def seed_initial_data():
             )
             db.add(sla)
             db.flush()
+
+        # Seed default roles
+        seed_default_roles(db)
 
         # Seed super admin
         if not db.query(models.User).filter(models.User.email == "admin@vendoraflow.com").first():
@@ -125,12 +136,45 @@ def seed_initial_data():
         db.close()
 
 
+def start_scheduler():
+    try:
+        from apscheduler.schedulers.background import BackgroundScheduler
+        from .database import engine
+        from sqlalchemy.orm import Session
+        from .routers.report_schedules import run_due_schedules
+
+        scheduler = BackgroundScheduler()
+
+        def job():
+            db = Session(bind=engine)
+            try:
+                run_due_schedules(db)
+            except Exception as e:
+                logger.error(f"Scheduler job error: {e}")
+            finally:
+                db.close()
+
+        scheduler.add_job(job, "interval", hours=1, id="report_schedules")
+        scheduler.start()
+        logger.info("Report scheduler started")
+        return scheduler
+    except Exception as e:
+        logger.error(f"Failed to start scheduler: {e}")
+        return None
+
+
+_scheduler = None
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Create all tables on startup
+    global _scheduler
     Base.metadata.create_all(bind=engine)
     seed_initial_data()
+    _scheduler = start_scheduler()
     yield
+    if _scheduler:
+        _scheduler.shutdown(wait=False)
 
 
 app = FastAPI(
@@ -167,6 +211,8 @@ app.include_router(audit.router)
 app.include_router(settings.router)
 app.include_router(dashboard.router)
 app.include_router(reports.router)
+app.include_router(roles.router)
+app.include_router(report_schedules.router)
 
 
 @app.get("/healthz")
