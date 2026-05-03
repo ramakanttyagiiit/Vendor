@@ -254,21 +254,73 @@ def bulk_task_action(
     tasks = db.query(models.Task).filter(models.Task.id.in_(body.ids)).all()
     processed = 0
     failed = 0
+    # Pre-fetch assignee once for reassign action to avoid per-task queries
+    _reassign_user = None
+    if body.action == "reassign" and body.value:
+        try:
+            _reassign_user = db.query(models.User).filter(models.User.id == int(body.value)).first()
+        except (ValueError, TypeError):
+            pass
+
     for task in tasks:
         try:
+            ok = True
             if body.action == "delete":
                 db.delete(task)
             elif body.action == "set_priority" and body.value:
                 task.priority = body.value
             elif body.action == "set_status" and body.value:
                 task.status = body.value
-            processed += 1
+            elif body.action == "approve":
+                if task.status not in STATUS_FLOW:
+                    ok = False
+                else:
+                    old_status = task.status
+                    new_status = STATUS_FLOW[task.status]
+                    task.status = new_status
+                    if new_status == "approved":
+                        _create_subtasks(task, current_user, db)
+                    stage_label = STAGE_LABELS.get(old_status, old_status.replace("_", " ").title())
+                    create_audit_log(
+                        db, "task", task.id, f"approved_{old_status}", current_user.id,
+                        description=f"Task '{task.title}' bulk-approved at {stage_label} → "
+                                    f"{new_status.replace('_', ' ').title()} by {current_user.name}",
+                    )
+            elif body.action == "reassign":
+                if not _reassign_user:
+                    ok = False
+                else:
+                    old_assignee = task.assignee_id
+                    task.assignee_id = _reassign_user.id
+                    create_audit_log(
+                        db, "task", task.id, "updated", current_user.id,
+                        description=f"Task '{task.title}' bulk-reassigned to {_reassign_user.name} by {current_user.name}",
+                        old_value={"assigneeId": old_assignee},
+                        new_value={"assigneeId": _reassign_user.id},
+                    )
+            elif body.action == "close":
+                if task.status not in ("approved", "rejected"):
+                    ok = False
+                else:
+                    task.status = "closed"
+                    create_audit_log(
+                        db, "task", task.id, "closed", current_user.id,
+                        description=f"Task '{task.title}' bulk-closed by {current_user.name}",
+                    )
+            else:
+                ok = False
+
+            if ok:
+                processed += 1
+            else:
+                failed += 1
         except Exception:
             failed += 1
     db.commit()
     return schemas.BulkResultOut(
         processed=processed, failed=failed,
-        message=f"Bulk {body.action}: {processed} processed, {failed} failed"
+        message=f"{processed} task{'s' if processed != 1 else ''} updated"
+                + (f", {failed} skipped" if failed else ""),
     )
 
 

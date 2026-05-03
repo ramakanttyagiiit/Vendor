@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import {
   Plus, Search, ChevronRight, AlertTriangle, Clock,
   CheckSquare, BookmarkPlus, Bookmark, X,
+  CheckCircle2, Flag, UserCheck, Lock, Trash2, Loader2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Pagination } from "@/components/pagination";
@@ -66,16 +67,29 @@ const PRIORITY_DOT: Record<string, string> = {
   high: "bg-orange-400", critical: "bg-red-400",
 };
 
+const PRIORITY_PILL: Record<string, string> = {
+  critical: "bg-red-500/20 text-red-400 border border-red-500/30 hover:bg-red-500/30",
+  high: "bg-orange-500/20 text-orange-400 border border-orange-500/30 hover:bg-orange-500/30",
+  medium: "bg-amber-500/20 text-amber-400 border border-amber-500/30 hover:bg-amber-500/30",
+  low: "bg-white/[0.08] text-white/45 border border-white/[0.14] hover:bg-white/[0.13]",
+};
+
+type ActivePanel = "priority" | "reassign" | "delete-confirm" | null;
+
 export default function TasksPage() {
   const { toast } = useToast();
   const qc = useQueryClient();
+
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [priority, setPriority] = useState("");
   const [page, setPage] = useState(1);
+
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [bulkAction, setBulkAction] = useState("set_priority");
-  const [bulkValue, setBulkValue] = useState("high");
+  const [activePanel, setActivePanel] = useState<ActivePanel>(null);
+  const [reassignUserId, setReassignUserId] = useState("");
+  const [pendingAction, setPendingAction] = useState<string | null>(null);
+
   const [savedViewsOpen, setSavedViewsOpen] = useState(false);
   const [saveViewName, setSaveViewName] = useState("");
 
@@ -84,6 +98,12 @@ export default function TasksPage() {
     ...(search ? { search } : {}),
     ...(status ? { status } : {}),
     ...(priority ? { priority } : {}),
+  });
+
+  const { data: usersData } = useQuery<any>({
+    queryKey: ["users-for-reassign"],
+    queryFn: () => apiFetch("/users?limit=100"),
+    enabled: activePanel === "reassign",
   });
 
   const { data: savedViews } = useQuery<any[]>({
@@ -95,11 +115,7 @@ export default function TasksPage() {
     mutationFn: (name: string) =>
       apiFetch("/saved-views", {
         method: "POST",
-        body: JSON.stringify({
-          entityType: "task",
-          name,
-          filters: { search, status, priority },
-        }),
+        body: JSON.stringify({ entityType: "task", name, filters: { search, status, priority } }),
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["saved-views-task"] });
@@ -120,17 +136,30 @@ export default function TasksPage() {
     onSuccess: (result: any) => {
       toast({ title: result.message });
       setSelected(new Set());
+      setActivePanel(null);
+      setReassignUserId("");
+      setPendingAction(null);
       refetch();
+    },
+    onError: () => {
+      toast({ title: "Action failed", variant: "destructive" });
+      setPendingAction(null);
     },
   });
 
+  const runBulk = (action: string, value?: string) => {
+    setPendingAction(action);
+    bulkMutation.mutate({ ids: Array.from(selected), action, value });
+  };
+
   const tasks = data?.data ?? [];
   const meta = data?.meta;
-  const allSelected = tasks.length > 0 && tasks.every(t => selected.has(t.id));
+  const allSelected = tasks.length > 0 && tasks.every((t: any) => selected.has(t.id));
+  const users: any[] = usersData?.data ?? [];
 
   const toggleAll = () => {
     if (allSelected) setSelected(new Set());
-    else setSelected(new Set(tasks.map(t => t.id)));
+    else setSelected(new Set(tasks.map((t: any) => t.id)));
   };
 
   const toggleOne = (id: number) => {
@@ -148,14 +177,14 @@ export default function TasksPage() {
     setPage(1);
   };
 
-  const handleBulk = () => {
-    const needsValue = ["set_priority", "set_status"].includes(bulkAction);
-    bulkMutation.mutate({
-      ids: Array.from(selected),
-      action: bulkAction,
-      value: needsValue ? bulkValue : undefined,
-    });
+  const clearSelection = () => {
+    setSelected(new Set());
+    setActivePanel(null);
+    setReassignUserId("");
+    setPendingAction(null);
   };
+
+  const isBusy = bulkMutation.isPending;
 
   return (
     <Layout>
@@ -269,59 +298,6 @@ export default function TasksPage() {
           </select>
         </div>
 
-        {/* Bulk action bar */}
-        {selected.size > 0 && (
-          <div className="flex items-center gap-3 bg-blue-500/10 border border-blue-500/25 rounded-lg px-3 py-2">
-            <CheckSquare className="w-4 h-4 text-blue-400 shrink-0" />
-            <span className="text-sm text-blue-400 font-medium">{selected.size} selected</span>
-            <select
-              value={bulkAction}
-              onChange={e => setBulkAction(e.target.value)}
-              className="h-7 text-xs border border-blue-500/30 rounded px-2 bg-background text-foreground ml-2"
-            >
-              <option value="set_priority">Set Priority</option>
-              <option value="set_status">Set Status</option>
-              <option value="delete">Delete</option>
-            </select>
-            {bulkAction === "set_priority" && (
-              <select
-                value={bulkValue}
-                onChange={e => setBulkValue(e.target.value)}
-                className="h-7 text-xs border border-blue-500/30 rounded px-2 bg-background text-foreground"
-              >
-                {["low", "medium", "high", "critical"].map(p => (
-                  <option key={p} value={p}>{p}</option>
-                ))}
-              </select>
-            )}
-            {bulkAction === "set_status" && (
-              <select
-                value={bulkValue}
-                onChange={e => setBulkValue(e.target.value)}
-                className="h-7 text-xs border border-blue-500/30 rounded px-2 bg-background text-foreground"
-              >
-                {["assigned","in_progress","approved","rejected","closed"].map(s => (
-                  <option key={s} value={s}>{s.replace("_", " ")}</option>
-                ))}
-              </select>
-            )}
-            <Button
-              size="sm" variant="default"
-              className="h-7 text-xs gap-1.5"
-              disabled={bulkMutation.isPending}
-              onClick={handleBulk}
-            >
-              Apply
-            </Button>
-            <button
-              className="ml-auto text-muted-foreground hover:text-foreground"
-              onClick={() => setSelected(new Set())}
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        )}
-
         {/* Task list */}
         <div className="border border-border rounded-lg overflow-hidden">
           <table className="w-full">
@@ -360,7 +336,7 @@ export default function TasksPage() {
                     </Link>
                   </td>
                 </tr>
-              ) : tasks.map(t => {
+              ) : tasks.map((t: any) => {
                 const isOverdue = t.dueDate && new Date(t.dueDate) < new Date() && !["approved","closed","rejected"].includes(t.status);
                 const remainHours = t.slaRemainingHours;
                 return (
@@ -432,6 +408,160 @@ export default function TasksPage() {
           pageSize={20}
         />
       </div>
+
+      {/* ── Floating Bulk Action Bar ── */}
+      {selected.size > 0 && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 animate-in slide-in-from-bottom-4 fade-in duration-200">
+          <div className="flex items-center gap-1 bg-[#13161f] border border-white/[0.12] rounded-2xl px-3 py-2 shadow-2xl shadow-black/70 backdrop-blur-md">
+
+            {/* Selection count */}
+            <div className="flex items-center gap-2 px-2 mr-1">
+              <div className="w-6 h-6 rounded-lg flex items-center justify-center bg-blue-500/20 border border-blue-500/30">
+                <CheckSquare className="w-3.5 h-3.5 text-blue-400" />
+              </div>
+              <div className="flex items-baseline gap-1">
+                <span className="text-sm font-bold text-white">{selected.size}</span>
+                <span className="text-[11px] text-white/40">selected</span>
+              </div>
+            </div>
+
+            <div className="w-px h-6 bg-white/[0.08] mx-1" />
+
+            {/* ── APPROVE ── */}
+            <button
+              disabled={isBusy}
+              onClick={() => runBulk("approve")}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[12px] font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 hover:bg-emerald-500/20 transition-colors disabled:opacity-50"
+            >
+              {pendingAction === "approve" ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <CheckCircle2 className="w-3.5 h-3.5" />
+              )}
+              Approve
+            </button>
+
+            {/* ── PRIORITY ── */}
+            {activePanel === "priority" ? (
+              <div className="flex items-center gap-1.5 bg-white/[0.04] border border-white/[0.08] rounded-xl px-2.5 py-1.5">
+                <Flag className="w-3.5 h-3.5 text-white/30 shrink-0" />
+                {(["critical", "high", "medium", "low"] as const).map(p => (
+                  <button
+                    key={p}
+                    disabled={isBusy}
+                    onClick={() => runBulk("set_priority", p)}
+                    className={cn(
+                      "text-[11px] font-semibold px-2 py-0.5 rounded-lg capitalize transition-colors disabled:opacity-50",
+                      pendingAction === "set_priority" ? "opacity-50" : "",
+                      PRIORITY_PILL[p]
+                    )}
+                  >
+                    {pendingAction === "set_priority" ? <Loader2 className="w-3 h-3 animate-spin" /> : p}
+                  </button>
+                ))}
+                <button onClick={() => setActivePanel(null)} className="ml-0.5 text-white/25 hover:text-white/60 transition-colors">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setActivePanel("priority")}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[12px] font-medium text-white/55 bg-white/[0.05] border border-white/[0.08] hover:bg-white/[0.10] hover:text-white/80 transition-colors"
+              >
+                <Flag className="w-3.5 h-3.5" />
+                Priority
+              </button>
+            )}
+
+            {/* ── REASSIGN ── */}
+            {activePanel === "reassign" ? (
+              <div className="flex items-center gap-2 bg-white/[0.04] border border-white/[0.08] rounded-xl px-2.5 py-1.5">
+                <UserCheck className="w-3.5 h-3.5 text-white/30 shrink-0" />
+                <select
+                  value={reassignUserId}
+                  onChange={e => setReassignUserId(e.target.value)}
+                  className="h-6 text-[12px] border border-white/[0.12] rounded-lg px-2 bg-[#1c1f2e] text-white/80 min-w-[130px] focus:outline-none"
+                >
+                  <option value="">Select user…</option>
+                  {users.map((u: any) => (
+                    <option key={u.id} value={u.id}>{u.name ?? u.email}</option>
+                  ))}
+                </select>
+                <button
+                  disabled={!reassignUserId || isBusy}
+                  onClick={() => runBulk("reassign", reassignUserId)}
+                  className="text-[11px] font-semibold px-2.5 py-0.5 rounded-lg bg-violet-500/20 text-violet-400 border border-violet-500/30 hover:bg-violet-500/30 transition-colors disabled:opacity-40"
+                >
+                  {pendingAction === "reassign" ? <Loader2 className="w-3 h-3 animate-spin" /> : "Assign"}
+                </button>
+                <button onClick={() => setActivePanel(null)} className="text-white/25 hover:text-white/60 transition-colors">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setActivePanel("reassign")}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[12px] font-medium text-white/55 bg-white/[0.05] border border-white/[0.08] hover:bg-white/[0.10] hover:text-white/80 transition-colors"
+              >
+                <UserCheck className="w-3.5 h-3.5" />
+                Reassign
+              </button>
+            )}
+
+            {/* ── CLOSE ── */}
+            <button
+              disabled={isBusy}
+              onClick={() => runBulk("close")}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[12px] font-medium text-white/55 bg-white/[0.05] border border-white/[0.08] hover:bg-white/[0.10] hover:text-white/80 transition-colors disabled:opacity-50"
+            >
+              {pendingAction === "close" ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Lock className="w-3.5 h-3.5" />
+              )}
+              Close
+            </button>
+
+            {/* ── DELETE ── */}
+            {activePanel === "delete-confirm" ? (
+              <div className="flex items-center gap-2 bg-red-500/[0.08] border border-red-500/25 rounded-xl px-2.5 py-1.5">
+                <span className="text-[12px] text-red-400 font-medium whitespace-nowrap">
+                  Delete {selected.size} task{selected.size !== 1 ? "s" : ""}?
+                </span>
+                <button
+                  disabled={isBusy}
+                  onClick={() => runBulk("delete")}
+                  className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-red-500/25 text-red-400 border border-red-500/35 hover:bg-red-500/40 transition-colors disabled:opacity-50"
+                >
+                  {pendingAction === "delete" ? <Loader2 className="w-3 h-3 animate-spin" /> : "Confirm"}
+                </button>
+                <button onClick={() => setActivePanel(null)} className="text-white/25 hover:text-white/60 transition-colors">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setActivePanel("delete-confirm")}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[12px] font-medium text-red-400/70 bg-red-500/[0.07] border border-red-500/[0.15] hover:bg-red-500/15 hover:text-red-400 transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Delete
+              </button>
+            )}
+
+            <div className="w-px h-6 bg-white/[0.08] mx-1" />
+
+            {/* Dismiss */}
+            <button
+              onClick={clearSelection}
+              className="w-7 h-7 flex items-center justify-center rounded-xl text-white/30 hover:text-white/70 hover:bg-white/[0.08] transition-colors"
+              title="Clear selection"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
     </Layout>
   );
 }
