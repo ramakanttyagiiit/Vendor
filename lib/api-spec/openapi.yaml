@@ -2683,7 +2683,7 @@ components:
           type: ["string", "null"]
         status:
           type: string
-          enum: [draft, assigned, in_progress, submitted, ops_review, legal_review, approved, rejected, closed]
+          enum: [draft, pending_vendor, pending_ops, in_progress, ops_review, legal_review, approved, rejected, closed]
         priority:
           type: string
           enum: [low, medium, high, critical]
@@ -2694,11 +2694,20 @@ components:
           type: ["integer", "null"]
         formName:
           type: ["string", "null"]
+        formFields:
+          type: ["array", "null"]
+          items:
+            type: object
+            additionalProperties: true
         parentTaskId:
           type: ["integer", "null"]
         assignedById:
           type: ["integer", "null"]
         assignedByName:
+          type: ["string", "null"]
+        assigneeId:
+          type: ["integer", "null"]
+        assigneeName:
           type: ["string", "null"]
         departmentId:
           type: ["integer", "null"]

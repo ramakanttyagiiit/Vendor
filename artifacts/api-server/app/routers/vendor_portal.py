@@ -22,6 +22,11 @@ def generate_portal_link(
     if not vendor:
         raise HTTPException(status_code=404, detail="Vendor not found")
 
+    if body.taskId:
+        task = db.query(models.Task).filter(models.Task.id == body.taskId).first()
+        if not task:
+            raise HTTPException(status_code=404, detail="Task not found")
+
     token = str(uuid.uuid4()).replace("-", "")
     expires_at = datetime.now(timezone.utc) + timedelta(days=body.expiryDays or 7)
 
@@ -29,6 +34,7 @@ def generate_portal_link(
         vendor_id=id,
         token=token,
         form_id=body.formId,
+        task_id=body.taskId,
         message=body.message,
         expires_at=expires_at,
         created_by=current_user.id,
@@ -39,6 +45,7 @@ def generate_portal_link(
     return {
         "token": token,
         "vendorId": id,
+        "taskId": body.taskId,
         "expiresAt": expires_at.isoformat(),
         "portalUrl": f"/vendor-portal/{token}",
     }
@@ -62,6 +69,23 @@ def get_portal_info(token: str, db: Session = Depends(get_db)):
         if f:
             form = {"id": f.id, "name": f.name, "description": f.description, "fields": f.fields}
 
+    task_info = None
+    if pt.task_id:
+        t = db.query(models.Task).filter(models.Task.id == pt.task_id).first()
+        if t:
+            task_info = {
+                "id": t.id,
+                "taskId": t.task_id,
+                "title": t.title,
+                "description": t.description,
+                "status": t.status,
+                "rejectionReason": t.rejection_reason,
+            }
+            if not form and t.form_id:
+                f = db.query(models.Form).filter(models.Form.id == t.form_id).first()
+                if f:
+                    form = {"id": f.id, "name": f.name, "description": f.description, "fields": f.fields}
+
     return {
         "vendorId": vendor.id,
         "vendorName": vendor.company_name,
@@ -69,6 +93,7 @@ def get_portal_info(token: str, db: Session = Depends(get_db)):
         "email": vendor.email,
         "message": pt.message,
         "form": form,
+        "task": task_info,
         "expiresAt": pt.expires_at.isoformat() if pt.expires_at else None,
     }
 
@@ -86,7 +111,6 @@ def submit_portal_form(token: str, body: schemas.PortalSubmitBody, db: Session =
 
     vendor = db.query(models.Vendor).filter(models.Vendor.id == pt.vendor_id).first()
 
-    # Update vendor fields if provided
     if body.contactPerson:
         vendor.contact_person = body.contactPerson
     if body.phone:
@@ -104,9 +128,7 @@ def submit_portal_form(token: str, body: schemas.PortalSubmitBody, db: Session =
     if body.bankIfsc:
         vendor.bank_ifsc = body.bankIfsc
 
-    # Save form data as a document record
     if body.formData:
-        import json
         doc = models.VendorDocument(
             vendor_id=vendor.id,
             document_type="portal_submission",
@@ -116,10 +138,19 @@ def submit_portal_form(token: str, body: schemas.PortalSubmitBody, db: Session =
         )
         db.add(doc)
 
-    # Mark token used
+    if pt.task_id:
+        task = db.query(models.Task).filter(models.Task.id == pt.task_id).first()
+        if task and task.status == "pending_vendor":
+            task.status = "pending_ops"
+            task.rejection_reason = None
+            if body.formData:
+                task.form_data = body.formData
+            from ..utils import create_audit_log
+            create_audit_log(db, "task", task.id, "submitted_via_portal", None,
+                             description=f"Task '{task.title}' submitted via vendor portal by {vendor.company_name} — pending ops review")
+
     pt.is_used = True
 
-    # Notify creator
     if pt.created_by:
         create_notification(
             db, pt.created_by,
@@ -131,7 +162,6 @@ def submit_portal_form(token: str, body: schemas.PortalSubmitBody, db: Session =
 
     db.commit()
 
-    # Fire webhooks configured for portal_submission
     webhook_payload = {
         "vendorId": vendor.id,
         "vendorName": vendor.company_name,
@@ -144,7 +174,6 @@ def submit_portal_form(token: str, body: schemas.PortalSubmitBody, db: Session =
         if "portal_submission" in (wh.events or []):
             send_webhook(wh.url, wh.secret, "portal_submission", webhook_payload)
 
-    # Send Slack / Teams alerts
     app_settings = db.query(models.AppSettings).first()
     slack_msg = f"*{vendor.company_name}* ({vendor.contact_person}) has submitted their vendor details via the self-service portal. Review in VendoraFlow."
     teams_msg = f"**{vendor.company_name}** ({vendor.contact_person}) submitted vendor details via the self-service portal. Review in VendoraFlow."
@@ -153,10 +182,8 @@ def submit_portal_form(token: str, body: schemas.PortalSubmitBody, db: Session =
     if app_settings and app_settings.ms_teams_webhook_url:
         send_teams_notification(app_settings.ms_teams_webhook_url, "New Portal Submission", teams_msg, color="10B981")
 
-    # Send email to the portal link creator
     if pt.created_by:
         creator = db.query(models.User).filter(models.User.id == pt.created_by).first()
-        app_settings = db.query(models.AppSettings).first()
         app_settings_for_email = db.query(models.AppSettings).first()
         if creator and app_settings_for_email and app_settings_for_email.smtp_enabled:
             html = f"""

@@ -369,9 +369,9 @@ export type TaskStatus = (typeof TaskStatus)[keyof typeof TaskStatus];
 
 export const TaskStatus = {
   draft: "draft",
-  assigned: "assigned",
+  pending_vendor: "pending_vendor",
+  pending_ops: "pending_ops",
   in_progress: "in_progress",
-  submitted: "submitted",
   ops_review: "ops_review",
   legal_review: "legal_review",
   approved: "approved",
@@ -387,6 +387,8 @@ export const TaskPriority = {
   high: "high",
   critical: "critical",
 } as const;
+
+export type TaskFormFieldsItem = { [key: string]: unknown };
 
 /**
  * @nullable
@@ -408,11 +410,17 @@ export interface Task {
   /** @nullable */
   formName?: string | null;
   /** @nullable */
+  formFields?: TaskFormFieldsItem[] | null;
+  /** @nullable */
   parentTaskId?: number | null;
   /** @nullable */
   assignedById?: number | null;
   /** @nullable */
   assignedByName?: string | null;
+  /** @nullable */
+  assigneeId?: number | null;
+  /** @nullable */
+  assigneeName?: string | null;
   /** @nullable */
   departmentId?: number | null;
   /** @nullable */

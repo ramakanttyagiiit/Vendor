@@ -298,9 +298,12 @@ class TaskOut(BaseModel):
     dueDate: Optional[datetime] = None
     formId: Optional[int] = None
     formName: Optional[str] = None
+    formFields: Optional[List[Any]] = None
     parentTaskId: Optional[int] = None
     assignedById: Optional[int] = None
     assignedByName: Optional[str] = None
+    assigneeId: Optional[int] = None
+    assigneeName: Optional[str] = None
     departmentId: Optional[int] = None
     departmentName: Optional[str] = None
     vendorIds: List[int] = []
@@ -332,6 +335,7 @@ class CreateTaskBody(BaseModel):
 class UpdateTaskBody(BaseModel):
     title: Optional[str] = None
     description: Optional[str] = None
+    status: Optional[str] = None
     priority: Optional[str] = None
     dueDate: Optional[str] = None
     slaConfigId: Optional[int] = None
@@ -344,7 +348,7 @@ class SubmitTaskBody(BaseModel):
 
 class ApproveTaskBody(BaseModel):
     comments: Optional[str] = None
-    createSubtasks: Optional[bool] = False
+    assigneeId: Optional[int] = None
 
 
 class TaskListResponse(BaseModel):
@@ -777,6 +781,7 @@ class CreateSavedViewBody(BaseModel):
 
 class CreatePortalLinkBody(BaseModel):
     formId: Optional[int] = None
+    taskId: Optional[int] = None
     message: Optional[str] = None
     expiryDays: Optional[int] = 7
 

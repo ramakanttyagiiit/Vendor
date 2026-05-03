@@ -2,17 +2,19 @@ import { useState } from "react";
 import { Link, useParams } from "wouter";
 import { Layout, PageHeader } from "@/components/layout";
 import {
-  useGetTask, useApproveTask, useRejectTask, useSubmitTask,
+  useGetTask, useApproveTask, useRejectTask,
   useListTaskComments, useCreateTaskComment, useListSubtasks, useGetTaskAudit
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { ArrowLeft, CheckCircle2, XCircle, Send, MessageSquare, Trash2 } from "lucide-react";
+import {
+  ArrowLeft, CheckCircle2, XCircle, Send, MessageSquare, Trash2,
+  Clock, AlertTriangle, ChevronRight, User, ClipboardList, CheckCheck,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/lib/auth";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -46,30 +48,74 @@ function relativeTime(iso: string): string {
 
 const STATUS_COLORS: Record<string, string> = {
   draft: "bg-white/[0.07] text-white/45",
-  assigned: "bg-blue-500/15 text-blue-400",
+  pending_vendor: "bg-blue-500/15 text-blue-400",
   in_progress: "bg-cyan-500/15 text-cyan-400",
-  submitted: "bg-amber-500/15 text-amber-400",
+  pending_ops: "bg-amber-500/15 text-amber-400",
   ops_review: "bg-purple-500/15 text-purple-400",
   legal_review: "bg-violet-500/15 text-violet-400",
   approved: "bg-emerald-500/15 text-emerald-400",
   rejected: "bg-red-500/15 text-red-400",
   closed: "bg-white/[0.05] text-white/30",
+  assigned: "bg-blue-500/15 text-blue-400",
 };
 
-const APPROVABLE = ["submitted", "ops_review", "legal_review"];
+const STATUS_LABELS: Record<string, string> = {
+  pending_vendor: "Pending Vendor",
+  pending_ops: "Pending Ops",
+  ops_review: "Ops Review",
+  legal_review: "Legal Review",
+  approved: "Approved",
+  closed: "Closed",
+  rejected: "Rejected",
+  draft: "Draft",
+  in_progress: "In Progress",
+  assigned: "Assigned",
+};
+
+const WORKFLOW_STEPS = [
+  { key: "pending_vendor", label: "Pending Vendor", desc: "Vendor filling questionnaire" },
+  { key: "pending_ops", label: "Pending Ops", desc: "Submitted, awaiting ops review" },
+  { key: "ops_review", label: "Ops Review", desc: "Ops team reviewing" },
+  { key: "legal_review", label: "Legal Review", desc: "Legal team reviewing" },
+  { key: "approved", label: "Approved", desc: "All reviews complete" },
+];
+
+const STEP_ORDER: Record<string, number> = {
+  pending_vendor: 0,
+  pending_ops: 1,
+  ops_review: 2,
+  legal_review: 3,
+  approved: 4,
+  closed: 4,
+};
+
+const APPROVE_LABELS: Record<string, string> = {
+  pending_ops: "Approve (Send to Ops Review)",
+  ops_review: "Approve (Send to Legal)",
+  legal_review: "Approve & Close (Finalize)",
+};
+
+const REJECT_LABELS: Record<string, string> = {
+  pending_ops: "Send Back to Vendor",
+  ops_review: "Reject",
+  legal_review: "Reject",
+};
+
+const APPROVABLE = ["pending_ops", "ops_review", "legal_review"];
 
 export default function TaskDetailPage() {
   const { id } = useParams<{ id: string }>();
   const taskId = parseInt(id!);
   const { user } = useAuthStore();
   const [rejectOpen, setRejectOpen] = useState(false);
+  const [closeSubOpen, setCloseSubOpen] = useState<number | null>(null);
   const [reason, setReason] = useState("");
   const [comment, setComment] = useState("");
 
   const qc = useQueryClient();
   const { data: task, isLoading, refetch } = useGetTask(taskId, { query: { enabled: !!taskId } as any });
   const { data: comments, refetch: refetchComments } = useListTaskComments(taskId, { query: { enabled: !!taskId } as any });
-  const { data: subtasks } = useListSubtasks(taskId, { query: { enabled: !!taskId } as any });
+  const { data: subtasks, refetch: refetchSubtasks } = useListSubtasks(taskId, { query: { enabled: !!taskId } as any });
   const { data: auditLogs } = useGetTaskAudit(taskId, { query: { enabled: !!taskId } as any });
   const approveMutation = useApproveTask();
   const rejectMutation = useRejectTask();
@@ -80,6 +126,14 @@ export default function TaskDetailPage() {
     onSuccess: () => refetchComments(),
   });
 
+  const closeSubtask = useMutation({
+    mutationFn: (subId: number) => apiFetch(`/tasks/${subId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status: "closed" }),
+    }),
+    onSuccess: () => { refetchSubtasks(); refetch(); setCloseSubOpen(null); },
+  });
+
   const handleApprove = async () => {
     await approveMutation.mutateAsync({ id: taskId, data: {} });
     refetch();
@@ -88,6 +142,7 @@ export default function TaskDetailPage() {
   const handleReject = async () => {
     await rejectMutation.mutateAsync({ id: taskId, data: { reason } });
     setRejectOpen(false);
+    setReason("");
     refetch();
   };
 
@@ -104,6 +159,13 @@ export default function TaskDetailPage() {
 
   const canApprove = APPROVABLE.includes(task.status);
   const canReject = APPROVABLE.includes(task.status);
+  const currentStep = STEP_ORDER[task.status] ?? -1;
+  const isRejected = task.status === "rejected";
+  const isClosed = task.status === "closed";
+
+  const slaHours = task.slaRemainingHours;
+  const slaWarning = slaHours != null && slaHours > 0 && slaHours < 48;
+  const slaUrgent = slaHours != null && slaHours > 0 && slaHours < 12;
 
   return (
     <Layout>
@@ -118,40 +180,118 @@ export default function TaskDetailPage() {
               </Button>
             </Link>
             {canApprove && (
-              <Button size="sm" onClick={handleApprove} disabled={approveMutation.isPending} className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Approve
+              <Button
+                size="sm"
+                onClick={handleApprove}
+                disabled={approveMutation.isPending}
+                className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                {APPROVE_LABELS[task.status] ?? "Approve"}
               </Button>
             )}
             {canReject && (
               <Button size="sm" variant="destructive" onClick={() => setRejectOpen(true)} className="gap-1.5">
-                <XCircle className="w-3.5 h-3.5" /> Reject
+                <XCircle className="w-3.5 h-3.5" />
+                {REJECT_LABELS[task.status] ?? "Reject"}
               </Button>
             )}
           </div>
         }
       />
 
-      <div className="p-6 space-y-4">
-        {/* Status banner */}
-        <div className="flex items-center gap-3">
-          <span className={cn("px-2.5 py-1 rounded text-xs font-semibold capitalize", STATUS_COLORS[task.status] ?? "bg-slate-100 text-slate-700")}>
-            {task.status.replace("_", " ")}
+      <div className="p-6 space-y-5">
+
+        {/* Workflow Stepper */}
+        {!isRejected && !task.parentTaskId && (
+          <div className="border border-border rounded-xl p-4 bg-muted/10">
+            <div className="flex items-center gap-0">
+              {WORKFLOW_STEPS.map((step, i) => {
+                const stepState =
+                  i < currentStep ? "done"
+                  : i === currentStep ? "active"
+                  : "future";
+                return (
+                  <div key={step.key} className="flex items-center flex-1 min-w-0">
+                    <div className="flex flex-col items-center text-center flex-shrink-0 w-24">
+                      <div className={cn(
+                        "w-7 h-7 rounded-full flex items-center justify-center border-2 transition-all",
+                        stepState === "done" && "bg-emerald-500 border-emerald-500 text-white",
+                        stepState === "active" && "bg-primary border-primary text-white shadow-lg shadow-primary/30",
+                        stepState === "future" && "bg-muted/30 border-border text-muted-foreground",
+                      )}>
+                        {stepState === "done"
+                          ? <CheckCheck className="w-3.5 h-3.5" />
+                          : <span className="text-[10px] font-bold">{i + 1}</span>
+                        }
+                      </div>
+                      <p className={cn(
+                        "text-[10px] font-medium mt-1 leading-tight",
+                        stepState === "done" && "text-emerald-400",
+                        stepState === "active" && "text-primary",
+                        stepState === "future" && "text-muted-foreground/50",
+                      )}>{step.label}</p>
+                      <p className={cn(
+                        "text-[9px] leading-tight hidden sm:block",
+                        stepState === "future" ? "text-muted-foreground/30" : "text-muted-foreground/60",
+                      )}>{step.desc}</p>
+                    </div>
+                    {i < WORKFLOW_STEPS.length - 1 && (
+                      <div className={cn(
+                        "flex-1 h-0.5 mx-1",
+                        i < currentStep ? "bg-emerald-500/50" : "bg-border",
+                      )} />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Status / Priority / SLA row */}
+        <div className="flex flex-wrap items-center gap-3">
+          <span className={cn("px-2.5 py-1 rounded text-xs font-semibold", STATUS_COLORS[task.status] ?? "bg-slate-100 text-slate-700")}>
+            {STATUS_LABELS[task.status] ?? task.status.replace(/_/g, " ")}
           </span>
-          <span className={cn("text-xs capitalize font-medium", { low: "text-white/35", medium: "text-amber-400", high: "text-orange-400", critical: "text-red-400" }[task.priority])}>
+          <span className={cn("text-xs capitalize font-medium", {
+            low: "text-white/35", medium: "text-amber-400",
+            high: "text-orange-400", critical: "text-red-400",
+          }[task.priority])}>
             {task.priority} priority
           </span>
-          {task.slaBreached && <span className="text-xs text-red-400 font-medium bg-red-500/15 px-2 py-0.5 rounded">SLA Breached</span>}
-          {task.dueDate && <span className="text-xs text-muted-foreground">Due: {new Date(task.dueDate).toLocaleDateString()}</span>}
+          {task.slaBreached && (
+            <span className="text-xs text-red-400 font-medium bg-red-500/15 px-2 py-0.5 rounded flex items-center gap-1">
+              <AlertTriangle className="w-3 h-3" /> SLA Breached
+            </span>
+          )}
+          {!task.slaBreached && slaWarning && slaHours != null && (
+            <span className={cn(
+              "text-xs font-medium px-2 py-0.5 rounded flex items-center gap-1",
+              slaUrgent ? "text-red-400 bg-red-500/10" : "text-amber-400 bg-amber-500/10",
+            )}>
+              <Clock className="w-3 h-3" />
+              {slaHours < 24 ? `${Math.round(slaHours)}h` : `${Math.round(slaHours / 24)}d`} remaining
+            </span>
+          )}
+          {task.dueDate && (
+            <span className="text-xs text-muted-foreground flex items-center gap-1">
+              <Clock className="w-3 h-3" /> Due: {new Date(task.dueDate).toLocaleDateString()}
+            </span>
+          )}
         </div>
 
         {task.description && <p className="text-sm text-muted-foreground">{task.description}</p>}
 
+        {/* Metadata grid */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {[
             ["Assigned by", task.assignedByName ?? "—"],
+            ["Current Assignee", task.assigneeName ?? "—"],
             ["Department", task.departmentName ?? "—"],
             ["Vendors", task.vendorNames?.join(", ") || "—"],
             ["Form", task.formName ?? "—"],
+            ["Task ID", task.taskId],
           ].map(([label, value]) => (
             <div key={label} className="bg-muted/30 rounded-lg px-3 py-2">
               <p className="text-[10px] text-muted-foreground">{label}</p>
@@ -160,21 +300,142 @@ export default function TaskDetailPage() {
           ))}
         </div>
 
+        {/* Rejection banner */}
         {task.rejectionReason && (
-          <div className="bg-red-500/10 border border-red-500/20 rounded px-3 py-2">
-            <p className="text-xs text-red-400 font-medium">Rejection reason:</p>
-            <p className="text-sm text-red-400/80 mt-0.5">{task.rejectionReason}</p>
+          <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg px-4 py-3">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+              <div>
+                <p className="text-xs text-amber-400 font-semibold mb-0.5">
+                  {task.status === "pending_vendor" ? "Sent Back to Vendor — please review and resubmit" : "Rejection Reason"}
+                </p>
+                <p className="text-sm text-amber-400/80">{task.rejectionReason}</p>
+              </div>
+            </div>
           </div>
         )}
 
-        <Tabs defaultValue="comments">
+        {/* Tabs */}
+        <Tabs defaultValue="formdata">
           <TabsList className="text-xs h-8">
-            <TabsTrigger value="comments">Comments ({(comments as any[])?.length ?? 0})</TabsTrigger>
-            <TabsTrigger value="subtasks">Subtasks ({(subtasks as any[])?.length ?? 0})</TabsTrigger>
+            <TabsTrigger value="formdata">
+              <ClipboardList className="w-3 h-3 mr-1" />
+              Questionnaire {task.formData ? "✓" : ""}
+            </TabsTrigger>
+            <TabsTrigger value="subtasks">
+              Subtasks ({(subtasks as any[])?.length ?? 0})
+            </TabsTrigger>
+            <TabsTrigger value="comments">
+              <MessageSquare className="w-3 h-3 mr-1" />
+              Comments ({(comments as any[])?.length ?? 0})
+            </TabsTrigger>
             <TabsTrigger value="audit">Audit Log</TabsTrigger>
-            {task.formData && <TabsTrigger value="formdata">Form Data</TabsTrigger>}
           </TabsList>
 
+          {/* Questionnaire / Form Data Tab */}
+          <TabsContent value="formdata" className="mt-3">
+            {!task.formData ? (
+              <div className="py-10 text-center border border-dashed border-border rounded-xl">
+                <ClipboardList className="w-8 h-8 text-muted-foreground/20 mx-auto mb-3" />
+                <p className="text-sm text-muted-foreground">
+                  {task.status === "pending_vendor"
+                    ? "Vendor has not submitted the questionnaire yet"
+                    : "No form data available"}
+                </p>
+              </div>
+            ) : (
+              <div className="border border-border rounded-xl overflow-hidden">
+                <div className="bg-muted/30 px-4 py-2.5 border-b border-border">
+                  <p className="text-xs font-semibold text-foreground">{task.formName ?? "Questionnaire Responses"}</p>
+                </div>
+                <div className="divide-y divide-border">
+                  {task.formFields && task.formFields.length > 0 ? (
+                    task.formFields
+                      .slice()
+                      .sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0))
+                      .map((field: any) => {
+                        const val = task.formData?.[field.id];
+                        return (
+                          <div key={field.id} className="px-4 py-3 grid grid-cols-2 gap-4">
+                            <div>
+                              <p className="text-[10px] text-muted-foreground uppercase tracking-wide font-medium">{field.label}</p>
+                              {field.required && <span className="text-[9px] text-muted-foreground/50">Required</span>}
+                            </div>
+                            <div>
+                              {val !== undefined && val !== "" ? (
+                                <p className="text-sm text-foreground break-words">{String(val)}</p>
+                              ) : (
+                                <p className="text-sm text-muted-foreground/50 italic">Not answered</p>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })
+                  ) : (
+                    Object.entries(task.formData).map(([key, val]) => (
+                      <div key={key} className="px-4 py-3 grid grid-cols-2 gap-4">
+                        <p className="text-[10px] text-muted-foreground uppercase tracking-wide font-medium">
+                          {key.replace(/_/g, " ").replace(/([A-Z])/g, " $1").trim()}
+                        </p>
+                        <p className="text-sm text-foreground break-words">{String(val)}</p>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </TabsContent>
+
+          {/* Subtasks Tab */}
+          <TabsContent value="subtasks" className="mt-3">
+            {((subtasks as any[]) ?? []).length === 0 ? (
+              <div className="py-10 text-center border border-dashed border-border rounded-xl">
+                <CheckCheck className="w-8 h-8 text-muted-foreground/20 mx-auto mb-3" />
+                <p className="text-sm text-muted-foreground">Subtasks are created when the task is fully approved</p>
+                <p className="text-xs text-muted-foreground/60 mt-1">Legal, Security, IT, and Finance reviews will appear here</p>
+              </div>
+            ) : (
+              <div className="border border-border rounded-xl overflow-hidden">
+                <div className="bg-muted/30 px-4 py-2 border-b border-border">
+                  <p className="text-xs font-semibold text-foreground">Department Review Subtasks</p>
+                  <p className="text-[10px] text-muted-foreground mt-0.5">Close each subtask when the department review is complete</p>
+                </div>
+                <div className="divide-y divide-border">
+                  {((subtasks as any[]) ?? []).map((s: any) => (
+                    <div key={s.id} className="flex items-center justify-between px-4 py-3 hover:bg-muted/10 transition-colors">
+                      <div className="flex items-center gap-3">
+                        <div className={cn(
+                          "w-2 h-2 rounded-full shrink-0",
+                          s.status === "closed" ? "bg-emerald-500" : "bg-amber-400",
+                        )} />
+                        <div>
+                          <p className="text-sm font-medium">{s.title}</p>
+                          <p className="text-xs text-muted-foreground">{s.departmentName ?? s.taskId}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className={cn("text-xs px-1.5 py-0.5 rounded capitalize", STATUS_COLORS[s.status] ?? "")}>
+                          {STATUS_LABELS[s.status] ?? s.status.replace(/_/g, " ")}
+                        </span>
+                        {s.status !== "closed" && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-6 text-[10px] gap-1 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10"
+                            onClick={() => setCloseSubOpen(s.id)}
+                          >
+                            <CheckCheck className="w-3 h-3" /> Mark Closed
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </TabsContent>
+
+          {/* Comments Tab */}
           <TabsContent value="comments" className="mt-3 space-y-3">
             <div className="space-y-1 max-h-72 overflow-y-auto pr-1">
               {((comments as any[]) ?? []).length === 0 ? (
@@ -223,29 +484,12 @@ export default function TaskDetailPage() {
             </form>
           </TabsContent>
 
-          <TabsContent value="subtasks" className="mt-3">
-            {((subtasks as any[]) ?? []).length === 0 ? (
-              <p className="text-sm text-muted-foreground py-4 text-center">No subtasks</p>
-            ) : (
-              <div className="border border-border rounded-lg divide-y divide-border">
-                {((subtasks as any[]) ?? []).map((s: any) => (
-                  <div key={s.id} className="flex items-center justify-between px-4 py-2.5">
-                    <div>
-                      <p className="text-sm font-medium">{s.title}</p>
-                      <p className="text-xs text-muted-foreground">{s.departmentName ?? s.taskId}</p>
-                    </div>
-                    <span className={cn("text-xs px-1.5 py-0.5 rounded capitalize", STATUS_COLORS[s.status])}>
-                      {s.status.replace("_", " ")}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </TabsContent>
-
+          {/* Audit Log Tab */}
           <TabsContent value="audit" className="mt-3">
-            <div className="space-y-1 max-h-64 overflow-y-auto">
-              {((auditLogs as any[]) ?? []).map((l: any) => (
+            <div className="space-y-1 max-h-72 overflow-y-auto">
+              {((auditLogs as any[]) ?? []).length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-6">No audit logs yet</p>
+              ) : ((auditLogs as any[]) ?? []).map((l: any) => (
                 <div key={l.id} className="flex items-start gap-3 px-2 py-1.5 rounded hover:bg-muted/20">
                   <div className="w-1.5 h-1.5 rounded-full bg-primary mt-1.5 shrink-0" />
                   <div>
@@ -256,27 +500,64 @@ export default function TaskDetailPage() {
               ))}
             </div>
           </TabsContent>
-
-          {task.formData && (
-            <TabsContent value="formdata" className="mt-3">
-              <div className="bg-muted/30 rounded-lg p-3">
-                <pre className="text-xs text-foreground overflow-x-auto">{JSON.stringify(task.formData, null, 2)}</pre>
-              </div>
-            </TabsContent>
-          )}
         </Tabs>
       </div>
 
+      {/* Reject / Send Back to Vendor Dialog */}
       <Dialog open={rejectOpen} onOpenChange={setRejectOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Reject Task</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>
+              {task.status === "pending_ops" ? "Send Back to Vendor" : "Reject Task"}
+            </DialogTitle>
+          </DialogHeader>
           <div className="space-y-3">
-            <Label className="text-sm">Reason *</Label>
-            <Textarea value={reason} onChange={e => setReason(e.target.value)} rows={3} />
+            {task.status === "pending_ops" && (
+              <p className="text-sm text-muted-foreground">
+                The vendor will be notified to review the feedback and resubmit the questionnaire.
+              </p>
+            )}
+            <Label className="text-sm">
+              {task.status === "pending_ops" ? "Feedback for vendor *" : "Reason for rejection *"}
+            </Label>
+            <Textarea
+              value={reason}
+              onChange={e => setReason(e.target.value)}
+              placeholder={task.status === "pending_ops"
+                ? "Describe what the vendor needs to correct or provide..."
+                : "Provide reason for rejection..."}
+              rows={3}
+            />
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setRejectOpen(false)}>Cancel</Button>
-            <Button variant="destructive" onClick={handleReject} disabled={!reason || rejectMutation.isPending}>Reject</Button>
+            <Button variant="outline" onClick={() => { setRejectOpen(false); setReason(""); }}>Cancel</Button>
+            <Button
+              variant={task.status === "pending_ops" ? "default" : "destructive"}
+              onClick={handleReject}
+              disabled={!reason || rejectMutation.isPending}
+            >
+              {task.status === "pending_ops" ? "Send Back to Vendor" : "Reject"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Close Subtask Confirm Dialog */}
+      <Dialog open={closeSubOpen !== null} onOpenChange={() => setCloseSubOpen(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Close Subtask</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Mark this subtask as closed. When all department subtasks are closed, the main task will be automatically closed.
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCloseSubOpen(null)}>Cancel</Button>
+            <Button
+              className="bg-emerald-600 hover:bg-emerald-700 text-white"
+              onClick={() => closeSubOpen && closeSubtask.mutate(closeSubOpen)}
+              disabled={closeSubtask.isPending}
+            >
+              <CheckCheck className="w-3.5 h-3.5 mr-1.5" /> Close Subtask
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -235,11 +235,84 @@ def start_scheduler():
             finally:
                 db.close()
 
+        def sla_reminder_job():
+            from datetime import timedelta
+            from sqlalchemy import and_
+            db = Session(bind=engine)
+            try:
+                now = datetime.now(tz=timezone.utc)
+                open_statuses = ("pending_vendor", "pending_ops", "ops_review", "legal_review")
+                tasks = db.query(models.Task).filter(
+                    models.Task.status.in_(open_statuses),
+                    models.Task.sla_breached == False,
+                ).all()
+                default_sla = db.query(models.SlaConfig).filter(models.SlaConfig.is_default == True).first()
+
+                for task in tasks:
+                    sla = None
+                    if task.sla_config_id:
+                        sla = db.query(models.SlaConfig).filter(models.SlaConfig.id == task.sla_config_id).first()
+                    if not sla:
+                        sla = default_sla
+                    if not sla:
+                        continue
+
+                    phase_days = {
+                        "pending_vendor": sla.vendor_response_days,
+                        "pending_ops": sla.ops_review_days,
+                        "ops_review": sla.ops_review_days,
+                        "legal_review": sla.legal_review_days,
+                    }
+                    days = phase_days.get(task.status, 7)
+                    phase_start = task.updated_at.replace(tzinfo=timezone.utc) if task.updated_at else task.created_at.replace(tzinfo=timezone.utc)
+                    elapsed = (now - phase_start).total_seconds() / 86400
+                    threshold_80 = days * 0.8
+
+                    if elapsed >= days:
+                        task.sla_breached = True
+                        if not task.sla_reminder_sent:
+                            task.sla_reminder_sent = True
+                            admins = db.query(models.User).filter(
+                                models.User.role.in_(["super_admin", "ops_team"]),
+                                models.User.status == "active",
+                            ).all()
+                            for admin in admins:
+                                from .utils import create_notification
+                                create_notification(
+                                    db, admin.id,
+                                    notif_type="sla_breached",
+                                    title=f"SLA Breached: Task {task.task_id}",
+                                    message=f"Task '{task.title}' has exceeded its {days}-day SLA at '{task.status.replace('_', ' ').title()}' stage.",
+                                    entity_type="task", entity_id=task.id,
+                                )
+                    elif elapsed >= threshold_80 and sla.reminder_at_80_percent and not task.sla_reminder_sent:
+                        task.sla_reminder_sent = True
+                        days_left = round(days - elapsed, 1)
+                        admins = db.query(models.User).filter(
+                            models.User.role.in_(["super_admin", "ops_team"]),
+                            models.User.status == "active",
+                        ).all()
+                        for admin in admins:
+                            from .utils import create_notification
+                            create_notification(
+                                db, admin.id,
+                                notif_type="sla_warning",
+                                title=f"SLA Warning: Task {task.task_id}",
+                                message=f"Task '{task.title}' is at 80% of its {days}-day SLA. {days_left} day(s) remaining at '{task.status.replace('_', ' ').title()}' stage.",
+                                entity_type="task", entity_id=task.id,
+                            )
+                db.commit()
+            except Exception as e:
+                logger.error(f"SLA reminder job error: {e}")
+                db.rollback()
+            finally:
+                db.close()
+
         scheduler.add_job(job, "interval", hours=1, id="report_schedules")
         scheduler.add_job(escalation_job, "interval", minutes=30, id="escalation_checks")
         scheduler.add_job(expiry_job, "interval", hours=24, id="expiry_checks")
         scheduler.add_job(digest_job, "interval", hours=1, id="notification_digests")
-        scheduler.start()
+        scheduler.add_job(sla_reminder_job, "interval", hours=6, id="sla_reminders")
         logger.info("Report scheduler started")
         return scheduler
     except Exception as e:
@@ -266,6 +339,11 @@ async def lifespan(app: FastAPI):
             conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS digest_last_sent TIMESTAMPTZ"))
             conn.execute(text("ALTER TABLE vendor_documents ADD COLUMN IF NOT EXISTS notes TEXT"))
             conn.execute(text("ALTER TABLE vendor_documents ADD COLUMN IF NOT EXISTS uploaded_by INTEGER"))
+            conn.execute(text("ALTER TABLE tasks ADD COLUMN IF NOT EXISTS assignee_id INTEGER REFERENCES users(id)"))
+            conn.execute(text("ALTER TABLE tasks ADD COLUMN IF NOT EXISTS sla_reminder_sent BOOLEAN NOT NULL DEFAULT FALSE"))
+            conn.execute(text("ALTER TABLE vendor_portal_tokens ADD COLUMN IF NOT EXISTS task_id INTEGER REFERENCES tasks(id)"))
+            conn.execute(text("UPDATE tasks SET status = 'pending_vendor' WHERE status = 'assigned'"))
+            conn.execute(text("UPDATE tasks SET status = 'pending_ops' WHERE status = 'submitted'"))
             conn.commit()
     except Exception as e:
         logger.warning(f"Column migration skipped: {e}")

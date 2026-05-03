@@ -9,7 +9,19 @@ from ..utils import create_audit_log, paginate, generate_task_id, create_notific
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
-OPEN_STATUSES = ("draft", "assigned", "in_progress", "submitted", "ops_review", "legal_review")
+OPEN_STATUSES = ("draft", "pending_vendor", "in_progress", "pending_ops", "ops_review", "legal_review")
+
+STATUS_FLOW = {
+    "pending_ops": "ops_review",
+    "ops_review": "legal_review",
+    "legal_review": "approved",
+}
+
+STAGE_LABELS = {
+    "pending_ops": "Pending Ops",
+    "ops_review": "Ops Review",
+    "legal_review": "Legal Review",
+}
 
 
 @router.get("", response_model=schemas.TaskListResponse)
@@ -84,9 +96,9 @@ def create_task(
         assignment = models.TaskVendorAssignment(task_id=task.id, vendor_id=vid)
         db.add(assignment)
 
-    task.status = "assigned"
+    task.status = "pending_vendor"
     create_audit_log(db, "task", task.id, "created", current_user.id,
-                     description=f"Task '{task.title}' ({task.task_id}) created and assigned")
+                     description=f"Task '{task.title}' ({task.task_id}) created and assigned to vendor")
     db.commit()
     db.refresh(task)
     return _to_out(task, db)
@@ -115,9 +127,11 @@ def update_task(
             except ValueError:
                 continue
         setattr(task, snake, v)
-    create_audit_log(db, "task", task.id, "updated", current_user.id, description=f"Task '{task.title}' updated")
+    create_audit_log(db, "task", task.id, "updated", current_user.id, description=f"Task '{task.title}' updated to status '{task.status}'")
     db.commit()
     db.refresh(task)
+    if task.status == "closed" and task.parent_task_id:
+        _check_auto_close_parent(db, task.parent_task_id, current_user)
     return _to_out(task, db)
 
 
@@ -136,12 +150,14 @@ def submit_task(
     db: Session = Depends(get_db),
 ):
     task = _get_or_404(db, id)
-    if task.status not in ("assigned", "in_progress"):
+    if task.status not in ("pending_vendor", "in_progress"):
         raise HTTPException(status_code=400, detail=f"Cannot submit task in status '{task.status}'")
-    task.status = "submitted"
+    task.status = "pending_ops"
     task.form_data = body.formData
+    task.rejection_reason = None
     create_audit_log(db, "task", task.id, "submitted", current_user.id,
-                     description=f"Task '{task.title}' submitted by {current_user.name}")
+                     description=f"Task '{task.title}' submitted by {current_user.name} — pending ops review")
+    _notify_ops_users(db, task, f"Vendor submitted task {task.task_id} — ready for your review")
     db.commit()
     db.refresh(task)
     return _to_out(task, db)
@@ -155,23 +171,27 @@ def approve_task(
     db: Session = Depends(get_db),
 ):
     task = _get_or_404(db, id)
-    status_flow = {
-        "submitted": "ops_review",
-        "ops_review": "legal_review",
-        "legal_review": "approved",
-    }
-    if task.status not in status_flow:
+    if task.status not in STATUS_FLOW:
         raise HTTPException(status_code=400, detail=f"Cannot approve task in status '{task.status}'")
 
-    new_status = status_flow[task.status]
     old_status = task.status
+    new_status = STATUS_FLOW[task.status]
     task.status = new_status
 
-    if new_status == "approved" and body.createSubtasks:
+    if body.assigneeId:
+        task.assignee_id = body.assigneeId
+
+    if new_status == "approved":
         _create_subtasks(task, current_user, db)
 
+    stage_label = STAGE_LABELS.get(old_status, old_status.replace("_", " ").title())
     create_audit_log(db, "task", task.id, f"approved_{old_status}", current_user.id,
-                     description=f"Task '{task.title}' approved from {old_status} to {new_status}")
+                     description=f"Task '{task.title}' approved at {stage_label} → {new_status.replace('_', ' ').title()} by {current_user.name}")
+
+    _notify_role_users(db, task, new_status,
+                       title=f"Task {task.task_id} advanced to {new_status.replace('_', ' ').title()}",
+                       message=f"'{task.title}' approved by {current_user.name} and is now in {new_status.replace('_', ' ').title()} stage.")
+
     db.commit()
     db.refresh(task)
     return _to_out(task, db)
@@ -185,12 +205,41 @@ def reject_task(
     db: Session = Depends(get_db),
 ):
     task = _get_or_404(db, id)
-    if task.status not in ("submitted", "ops_review", "legal_review"):
+    if task.status not in ("pending_ops", "ops_review", "legal_review"):
         raise HTTPException(status_code=400, detail=f"Cannot reject task in status '{task.status}'")
-    task.status = "rejected"
-    task.rejection_reason = body.reason
-    create_audit_log(db, "task", task.id, "rejected", current_user.id,
-                     description=f"Task '{task.title}' rejected: {body.reason}")
+
+    old_status = task.status
+
+    if old_status == "pending_ops":
+        task.status = "pending_vendor"
+        task.rejection_reason = body.reason
+        _reset_portal_token(db, task.id)
+        create_audit_log(db, "task", task.id, "rejected_to_vendor", current_user.id,
+                         description=f"Task '{task.title}' rejected by {current_user.name} and sent back to vendor: {body.reason}")
+        _notify_vendor_rejection(db, task, body.reason)
+    else:
+        task.status = "rejected"
+        task.rejection_reason = body.reason
+        create_audit_log(db, "task", task.id, "rejected", current_user.id,
+                         description=f"Task '{task.title}' rejected at {old_status.replace('_', ' ').title()} by {current_user.name}: {body.reason}")
+
+    db.commit()
+    db.refresh(task)
+    return _to_out(task, db)
+
+
+@router.post("/{id}/close", response_model=schemas.TaskOut)
+def close_task(
+    id: int,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    task = _get_or_404(db, id)
+    if task.status not in ("approved", "rejected"):
+        raise HTTPException(status_code=400, detail=f"Can only close approved or rejected tasks")
+    task.status = "closed"
+    create_audit_log(db, "task", task.id, "closed", current_user.id,
+                     description=f"Task '{task.title}' closed by {current_user.name}")
     db.commit()
     db.refresh(task)
     return _to_out(task, db)
@@ -315,13 +364,18 @@ def get_task_audit(id: int, current_user=Depends(get_current_user), db: Session 
 
 
 def _create_subtasks(task: models.Task, creator: models.User, db: Session):
-    depts = db.query(models.Department).limit(4).all()
-    for dept in depts:
+    dept_names = ["Legal", "Security", "IT", "Finance"]
+    depts = db.query(models.Department).filter(models.Department.name.in_(dept_names)).all()
+    dept_map = {d.name: d for d in depts}
+    for name in dept_names:
+        dept = dept_map.get(name)
+        if not dept:
+            continue
         sub_id = generate_task_id(db)
         sub = models.Task(
             task_id=sub_id,
-            title=f"{task.title} - {dept.name} Review",
-            description=f"Sub-task for {dept.name} department",
+            title=f"{task.title} — {name} Review",
+            description=f"Internal {name} department review sub-task for vendor onboarding task {task.task_id}",
             status="assigned",
             priority=task.priority,
             parent_task_id=task.id,
@@ -329,7 +383,72 @@ def _create_subtasks(task: models.Task, creator: models.User, db: Session):
             department_id=dept.id,
         )
         db.add(sub)
-    db.flush()
+        db.flush()
+
+
+def _check_auto_close_parent(db: Session, parent_id: int, current_user: models.User):
+    siblings = db.query(models.Task).filter(models.Task.parent_task_id == parent_id).all()
+    if not siblings:
+        return
+    all_closed = all(s.status == "closed" for s in siblings)
+    if all_closed:
+        parent = db.query(models.Task).filter(models.Task.id == parent_id).first()
+        if parent and parent.status == "approved":
+            parent.status = "closed"
+            create_audit_log(db, "task", parent.id, "auto_closed", current_user.id,
+                             description=f"Task '{parent.title}' auto-closed — all subtasks completed")
+            db.commit()
+
+
+def _reset_portal_token(db: Session, task_id: int):
+    token = db.query(models.VendorPortalToken).filter(
+        models.VendorPortalToken.task_id == task_id,
+        models.VendorPortalToken.is_used == True,
+    ).order_by(models.VendorPortalToken.created_at.desc()).first()
+    if token:
+        token.is_used = False
+
+
+def _notify_ops_users(db: Session, task: models.Task, message: str):
+    ops_users = db.query(models.User).filter(
+        models.User.role.in_(["ops_team", "super_admin"]),
+        models.User.status == "active",
+    ).all()
+    for u in ops_users:
+        create_notification(
+            db, u.id,
+            notif_type="task_submitted",
+            title=f"Task {task.task_id} awaiting ops review",
+            message=message,
+            entity_type="task",
+            entity_id=task.id,
+        )
+
+
+def _notify_role_users(db: Session, task: models.Task, new_status: str, title: str, message: str):
+    role_map = {
+        "ops_review": ["ops_team", "super_admin"],
+        "legal_review": ["legal", "super_admin"],
+        "approved": ["super_admin", "admin"],
+    }
+    roles = role_map.get(new_status, ["super_admin"])
+    users = db.query(models.User).filter(
+        models.User.role.in_(roles),
+        models.User.status == "active",
+    ).all()
+    for u in users:
+        create_notification(
+            db, u.id,
+            notif_type="task_status_change",
+            title=title,
+            message=message,
+            entity_type="task",
+            entity_id=task.id,
+        )
+
+
+def _notify_vendor_rejection(db: Session, task: models.Task, reason: str):
+    pass
 
 
 def _to_out(t: models.Task, db: Session) -> schemas.TaskOut:
@@ -341,14 +460,22 @@ def _to_out(t: models.Task, db: Session) -> schemas.TaskOut:
     vendor_map = {v.id: v for v in vendors}
 
     form_name = None
+    form_fields = None
     if t.form_id:
         form = db.query(models.Form).filter(models.Form.id == t.form_id).first()
-        form_name = form.name if form else None
+        if form:
+            form_name = form.name
+            form_fields = form.fields
 
     assigned_by_name = None
     if t.assigned_by_id:
         u = db.query(models.User).filter(models.User.id == t.assigned_by_id).first()
         assigned_by_name = u.name if u else None
+
+    assignee_name = None
+    if t.assignee_id:
+        u = db.query(models.User).filter(models.User.id == t.assignee_id).first()
+        assignee_name = u.name if u else None
 
     dept_name = None
     if t.department_id:
@@ -363,9 +490,10 @@ def _to_out(t: models.Task, db: Session) -> schemas.TaskOut:
     return schemas.TaskOut(
         id=t.id, taskId=t.task_id, title=t.title, description=t.description,
         status=t.status, priority=t.priority, dueDate=t.due_date,
-        formId=t.form_id, formName=form_name,
+        formId=t.form_id, formName=form_name, formFields=form_fields,
         parentTaskId=t.parent_task_id,
         assignedById=t.assigned_by_id, assignedByName=assigned_by_name,
+        assigneeId=t.assignee_id, assigneeName=assignee_name,
         departmentId=t.department_id, departmentName=dept_name,
         vendorIds=vendor_ids,
         vendorNames=[vendor_map[vid].company_name for vid in vendor_ids if vid in vendor_map],

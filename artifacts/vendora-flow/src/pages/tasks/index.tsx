@@ -32,14 +32,28 @@ async function apiFetch(path: string, options?: RequestInit) {
 
 const STATUS_COLORS: Record<string, string> = {
   draft: "bg-white/[0.07] text-white/45 border-white/[0.12]",
+  pending_vendor: "bg-blue-500/15 text-blue-400 border-blue-500/25",
   assigned: "bg-blue-500/15 text-blue-400 border-blue-500/25",
   in_progress: "bg-cyan-500/15 text-cyan-400 border-cyan-500/25",
+  pending_ops: "bg-amber-500/15 text-amber-400 border-amber-500/25",
   submitted: "bg-amber-500/15 text-amber-400 border-amber-500/25",
   ops_review: "bg-purple-500/15 text-purple-400 border-purple-500/25",
   legal_review: "bg-violet-500/15 text-violet-400 border-violet-500/25",
   approved: "bg-emerald-500/15 text-emerald-400 border-emerald-500/25",
   rejected: "bg-red-500/15 text-red-400 border-red-500/25",
   closed: "bg-white/[0.05] text-white/30 border-white/[0.08]",
+};
+
+const STATUS_LABELS: Record<string, string> = {
+  draft: "Draft",
+  pending_vendor: "Pending Vendor",
+  in_progress: "In Progress",
+  pending_ops: "Pending Ops",
+  ops_review: "Ops Review",
+  legal_review: "Legal Review",
+  approved: "Approved",
+  rejected: "Rejected",
+  closed: "Closed",
 };
 
 const PRIORITY_COLORS: Record<string, string> = {
@@ -230,8 +244,17 @@ export default function TasksPage() {
             className="h-8 text-sm border border-border rounded px-2 bg-background text-foreground"
           >
             <option value="">All Statuses</option>
-            {["draft","assigned","in_progress","submitted","ops_review","legal_review","approved","rejected","closed"].map(s => (
-              <option key={s} value={s}>{s.replace("_", " ")}</option>
+            {[
+              ["draft","Draft"],
+              ["pending_vendor","Pending Vendor"],
+              ["pending_ops","Pending Ops"],
+              ["ops_review","Ops Review"],
+              ["legal_review","Legal Review"],
+              ["approved","Approved"],
+              ["rejected","Rejected"],
+              ["closed","Closed"],
+            ].map(([val, label]) => (
+              <option key={val} value={val}>{label}</option>
             ))}
           </select>
           <select
@@ -367,7 +390,7 @@ export default function TasksPage() {
                     </td>
                     <td className="px-4 py-3">
                       <span className={cn("inline-flex px-1.5 py-0.5 rounded text-[11px] font-medium border", STATUS_COLORS[t.status] ?? "bg-slate-100 text-slate-700")}>
-                        {t.status.replace("_", " ")}
+                        {STATUS_LABELS[t.status] ?? t.status.replace(/_/g, " ")}
                       </span>
                     </td>
                     <td className="px-4 py-3">
