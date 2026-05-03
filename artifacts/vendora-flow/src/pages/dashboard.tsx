@@ -194,7 +194,7 @@ export default function DashboardPage() {
   const defaultSpark = [5, 7, 6, 9, 8, 10, 9, 11];
 
   const slaRate = sla?.overallComplianceRate ?? 0;
-  const slaSpark = [slaRate - 4, slaRate - 3, slaRate - 2, slaRate - 1, slaRate - 1, slaRate, slaRate, slaRate].map(Math.max.bind(null, 0));
+  const slaSpark = [slaRate - 4, slaRate - 3, slaRate - 2, slaRate - 1, slaRate - 1, slaRate, slaRate, slaRate].map(v => Math.max(0, v));
 
   const statCards = [
     {
