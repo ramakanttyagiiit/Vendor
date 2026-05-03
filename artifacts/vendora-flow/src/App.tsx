@@ -21,6 +21,9 @@ import ReportsPage from "@/pages/reports";
 import NotificationsPage from "@/pages/notifications";
 import AuditPage from "@/pages/audit";
 import SettingsPage from "@/pages/settings";
+import EscalationPage from "@/pages/escalation";
+import AssignmentRulesPage from "@/pages/assignment-rules";
+import WorkflowTemplatesPage from "@/pages/workflow-templates";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -96,6 +99,15 @@ function Router() {
       </Route>
       <Route path="/settings">
         <RequireAuth><SettingsPage /></RequireAuth>
+      </Route>
+      <Route path="/escalation">
+        <RequireAuth><EscalationPage /></RequireAuth>
+      </Route>
+      <Route path="/assignment-rules">
+        <RequireAuth><AssignmentRulesPage /></RequireAuth>
+      </Route>
+      <Route path="/workflow-templates">
+        <RequireAuth><WorkflowTemplatesPage /></RequireAuth>
       </Route>
 
       <Route path="/" component={RootRedirect} />

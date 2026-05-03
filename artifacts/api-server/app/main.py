@@ -10,7 +10,8 @@ from . import models
 from .routers import (
     auth, users, vendors, forms, tasks, departments,
     notifications, audit, settings, dashboard, reports,
-    roles, report_schedules,
+    roles, report_schedules, ocr, escalation,
+    assignment_rules, workflow_templates,
 )
 from .auth import hash_password
 
@@ -154,7 +155,19 @@ def start_scheduler():
             finally:
                 db.close()
 
+        from .routers.escalation import run_escalation_checks
+
+        def escalation_job():
+            db = Session(bind=engine)
+            try:
+                run_escalation_checks(db)
+            except Exception as e:
+                logger.error(f"Escalation job error: {e}")
+            finally:
+                db.close()
+
         scheduler.add_job(job, "interval", hours=1, id="report_schedules")
+        scheduler.add_job(escalation_job, "interval", minutes=30, id="escalation_checks")
         scheduler.start()
         logger.info("Report scheduler started")
         return scheduler
@@ -213,6 +226,10 @@ app.include_router(dashboard.router)
 app.include_router(reports.router)
 app.include_router(roles.router)
 app.include_router(report_schedules.router)
+app.include_router(ocr.router)
+app.include_router(escalation.router)
+app.include_router(assignment_rules.router)
+app.include_router(workflow_templates.router)
 
 
 @app.get("/healthz")

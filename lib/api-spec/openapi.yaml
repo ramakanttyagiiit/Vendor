@@ -1735,6 +1735,371 @@ paths:
               schema:
                 $ref: "#/components/schemas/VendorStats"
 
+  # ── OCR ──────────────────────────────────────────────────────────────────────
+  /ocr/extract:
+    post:
+      operationId: extractOcrDocument
+      tags: [ocr]
+      summary: Extract text and fields from uploaded document
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Extracted text and fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OcrExtractOut'
+
+  # ── ESCALATION ────────────────────────────────────────────────────────────────
+  /escalation:
+    get:
+      operationId: listEscalationMatrices
+      tags: [escalation]
+      summary: List escalation matrices
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: List of matrices
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EscalationMatrixOut'
+    post:
+      operationId: createEscalationMatrix
+      tags: [escalation]
+      summary: Create escalation matrix
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEscalationMatrixBody'
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EscalationMatrixOut'
+
+  /escalation/{id}:
+    get:
+      operationId: getEscalationMatrix
+      tags: [escalation]
+      summary: Get escalation matrix
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Matrix
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EscalationMatrixOut'
+    patch:
+      operationId: updateEscalationMatrix
+      tags: [escalation]
+      summary: Update escalation matrix
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateEscalationMatrixBody'
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EscalationMatrixOut'
+    delete:
+      operationId: deleteEscalationMatrix
+      tags: [escalation]
+      summary: Delete escalation matrix
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /escalation/overdue/tasks:
+    get:
+      operationId: getOverdueTasks
+      tags: [escalation]
+      summary: Get overdue tasks with triggered escalation levels
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Overdue tasks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OverdueTaskEscalationOut'
+
+  # ── ASSIGNMENT RULES ─────────────────────────────────────────────────────────
+  /assignment-rules:
+    get:
+      operationId: listAssignmentRules
+      tags: [assignment-rules]
+      summary: List assignment rules
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Rules
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AssignmentRuleOut'
+    post:
+      operationId: createAssignmentRule
+      tags: [assignment-rules]
+      summary: Create assignment rule
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAssignmentRuleBody'
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignmentRuleOut'
+
+  /assignment-rules/apply:
+    post:
+      operationId: applyAssignmentRules
+      tags: [assignment-rules]
+      summary: Test assignment rules and get best matching user
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplyAssignmentBody'
+      responses:
+        "200":
+          description: Assignment result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignmentTestOut'
+
+  /assignment-rules/{id}:
+    patch:
+      operationId: updateAssignmentRule
+      tags: [assignment-rules]
+      summary: Update assignment rule
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAssignmentRuleBody'
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignmentRuleOut'
+    delete:
+      operationId: deleteAssignmentRule
+      tags: [assignment-rules]
+      summary: Delete assignment rule
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ── WORKFLOW TEMPLATES ────────────────────────────────────────────────────────
+  /workflow-templates:
+    get:
+      operationId: listWorkflowTemplates
+      tags: [workflow-templates]
+      summary: List workflow templates
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Templates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WorkflowTemplateOut'
+    post:
+      operationId: createWorkflowTemplate
+      tags: [workflow-templates]
+      summary: Create workflow template
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateWorkflowTemplateBody'
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowTemplateOut'
+
+  /workflow-templates/{id}:
+    get:
+      operationId: getWorkflowTemplate
+      tags: [workflow-templates]
+      summary: Get workflow template
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Template
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowTemplateOut'
+    patch:
+      operationId: updateWorkflowTemplate
+      tags: [workflow-templates]
+      summary: Update workflow template
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateWorkflowTemplateBody'
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowTemplateOut'
+    delete:
+      operationId: deleteWorkflowTemplate
+      tags: [workflow-templates]
+      summary: Delete workflow template
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /workflow-templates/{id}/apply/{task_id}:
+    post:
+      operationId: applyWorkflowTemplate
+      tags: [workflow-templates]
+      summary: Apply template to a task (generate subtasks)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: task_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Apply result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplyTemplateOut'
 components:
   securitySchemes:
     bearerAuth:
@@ -3207,3 +3572,381 @@ components:
             type: string
         isActive:
           type: boolean
+
+    # ── OCR schemas ──────────────────────────────────────────────────────────
+    OcrExtractOut:
+      type: object
+      required: [rawText, extractedFields, pageCount, fileName]
+      properties:
+        rawText:
+          type: string
+        extractedFields:
+          type: object
+          additionalProperties: true
+        pageCount:
+          type: integer
+        fileName:
+          type: string
+
+    # ── Escalation schemas ────────────────────────────────────────────────────
+    EscalationLevelOut:
+      type: object
+      required: [id, matrixId, levelNumber, thresholdHours, label, assigneeUserIds, notifyUserIds, actionType]
+      properties:
+        id:
+          type: integer
+        matrixId:
+          type: integer
+        levelNumber:
+          type: integer
+        thresholdHours:
+          type: integer
+        label:
+          type: string
+        assigneeUserIds:
+          type: array
+          items:
+            type: integer
+        notifyUserIds:
+          type: array
+          items:
+            type: integer
+        actionType:
+          type: string
+
+    EscalationMatrixOut:
+      type: object
+      required: [id, name, isActive, levels, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        isActive:
+          type: boolean
+        levels:
+          type: array
+          items:
+            $ref: '#/components/schemas/EscalationLevelOut'
+        createdBy:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateEscalationLevelBody:
+      type: object
+      required: [levelNumber, thresholdHours, label]
+      properties:
+        levelNumber:
+          type: integer
+        thresholdHours:
+          type: integer
+        label:
+          type: string
+        assigneeUserIds:
+          type: array
+          items:
+            type: integer
+        notifyUserIds:
+          type: array
+          items:
+            type: integer
+        actionType:
+          type: string
+
+    CreateEscalationMatrixBody:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        levels:
+          type: array
+          items:
+            $ref: '#/components/schemas/CreateEscalationLevelBody'
+
+    UpdateEscalationMatrixBody:
+      type: object
+      properties:
+        name:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        isActive:
+          type: boolean
+          nullable: true
+
+    TriggeredLevelOut:
+      type: object
+      required: [matrixName, levelNumber, label, thresholdHours, actionType, assigneeUserIds, notifyUserIds]
+      properties:
+        matrixName:
+          type: string
+        levelNumber:
+          type: integer
+        label:
+          type: string
+        thresholdHours:
+          type: integer
+        actionType:
+          type: string
+        assigneeUserIds:
+          type: array
+          items:
+            type: integer
+        notifyUserIds:
+          type: array
+          items:
+            type: integer
+
+    OverdueTaskEscalationOut:
+      type: object
+      required: [taskId, taskRef, title, status, dueDate, hoursOverdue, triggeredLevels]
+      properties:
+        taskId:
+          type: integer
+        taskRef:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+        dueDate:
+          type: string
+          format: date-time
+        hoursOverdue:
+          type: integer
+        triggeredLevels:
+          type: array
+          items:
+            $ref: '#/components/schemas/TriggeredLevelOut'
+
+    # ── Assignment rule schemas ────────────────────────────────────────────────
+    AssignmentRuleOut:
+      type: object
+      required: [id, name, ruleType, conditions, userPool, priority, isActive, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        ruleType:
+          type: string
+        conditions:
+          type: object
+          additionalProperties: true
+        userPool:
+          type: array
+          items:
+            type: integer
+        priority:
+          type: integer
+        isActive:
+          type: boolean
+        createdBy:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateAssignmentRuleBody:
+      type: object
+      required: [name, ruleType, userPool]
+      properties:
+        name:
+          type: string
+        ruleType:
+          type: string
+        conditions:
+          type: object
+          additionalProperties: true
+        userPool:
+          type: array
+          items:
+            type: integer
+        priority:
+          type: integer
+
+    UpdateAssignmentRuleBody:
+      type: object
+      properties:
+        name:
+          type: string
+          nullable: true
+        ruleType:
+          type: string
+          nullable: true
+        conditions:
+          type: object
+          additionalProperties: true
+          nullable: true
+        userPool:
+          type: array
+          items:
+            type: integer
+          nullable: true
+        priority:
+          type: integer
+          nullable: true
+        isActive:
+          type: boolean
+          nullable: true
+
+    ApplyAssignmentBody:
+      type: object
+      properties:
+        priority:
+          type: string
+          nullable: true
+        departmentId:
+          type: integer
+          nullable: true
+        skills:
+          type: array
+          items:
+            type: string
+
+    AssignmentTestOut:
+      type: object
+      required: [reason]
+      properties:
+        assignedUserId:
+          type: integer
+          nullable: true
+        assignedUserName:
+          type: string
+          nullable: true
+        reason:
+          type: string
+        ruleId:
+          type: integer
+          nullable: true
+        ruleName:
+          type: string
+          nullable: true
+
+    # ── Workflow template schemas ──────────────────────────────────────────────
+    TemplateStepOut:
+      type: object
+      required: [id, templateId, title, stepOrder, dependsOn, dueOffsetDays]
+      properties:
+        id:
+          type: integer
+        templateId:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        stepOrder:
+          type: integer
+        dependsOn:
+          type: array
+          items:
+            type: integer
+        assignedRole:
+          type: string
+          nullable: true
+        dueOffsetDays:
+          type: integer
+
+    WorkflowTemplateOut:
+      type: object
+      required: [id, name, isActive, steps, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        isActive:
+          type: boolean
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateStepOut'
+        createdBy:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateTemplateStepBody:
+      type: object
+      required: [title, stepOrder]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        stepOrder:
+          type: integer
+        dependsOn:
+          type: array
+          items:
+            type: integer
+        assignedRole:
+          type: string
+          nullable: true
+        dueOffsetDays:
+          type: integer
+
+    CreateWorkflowTemplateBody:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/CreateTemplateStepBody'
+
+    UpdateWorkflowTemplateBody:
+      type: object
+      properties:
+        name:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        isActive:
+          type: boolean
+          nullable: true
+
+    ApplyTemplateOut:
+      type: object
+      required: [templateId, templateName, parentTaskId, subtasksCreated, subtaskIds]
+      properties:
+        templateId:
+          type: integer
+        templateName:
+          type: string
+        parentTaskId:
+          type: integer
+        subtasksCreated:
+          type: integer
+        subtaskIds:
+          type: array
+          items:
+            type: integer

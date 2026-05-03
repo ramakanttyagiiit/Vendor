@@ -13,16 +13,28 @@ const ENTITY_COLORS: Record<string, string> = {
   form: "bg-amber-100 text-amber-700",
   department: "bg-cyan-100 text-cyan-700",
   settings: "bg-slate-100 text-slate-700",
+  role: "bg-indigo-100 text-indigo-700",
+  report_schedule: "bg-rose-100 text-rose-700",
+  escalation_matrix: "bg-orange-100 text-orange-700",
+  assignment_rule: "bg-teal-100 text-teal-700",
+  workflow_template: "bg-lime-100 text-lime-700",
 };
+
+const ALL_ENTITY_TYPES = [
+  "vendor", "task", "user", "form", "department", "settings",
+  "role", "report_schedule", "escalation_matrix", "assignment_rule", "workflow_template",
+];
 
 export default function AuditPage() {
   const [entityType, setEntityType] = useState("");
+  const [action, setAction] = useState("");
   const [page, setPage] = useState(1);
 
   const { data, isLoading } = useListAuditLogs({
     page, limit: 50,
     ...(entityType ? { entity_type: entityType } : {}),
-  });
+    ...(action ? { action } : {}),
+  } as any);
 
   const logs = data?.data ?? [];
   const meta = data?.meta;
@@ -32,15 +44,26 @@ export default function AuditPage() {
       <PageHeader title="Audit Logs" subtitle="Full system audit trail" />
 
       <div className="p-6 space-y-4">
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
           <select
             value={entityType}
             onChange={e => { setEntityType(e.target.value); setPage(1); }}
             className="h-8 text-sm border border-border rounded px-2 bg-background text-foreground"
           >
             <option value="">All Entities</option>
-            {["vendor", "task", "user", "form", "department", "settings"].map(e => (
-              <option key={e} value={e}>{e.charAt(0).toUpperCase() + e.slice(1)}</option>
+            {ALL_ENTITY_TYPES.map(e => (
+              <option key={e} value={e}>{e.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase())}</option>
+            ))}
+          </select>
+          <select
+            value={action}
+            onChange={e => { setAction(e.target.value); setPage(1); }}
+            className="h-8 text-sm border border-border rounded px-2 bg-background text-foreground"
+          >
+            <option value="">All Actions</option>
+            {["created","updated","deleted","invited","login","submitted","approved","rejected",
+              "permissions_updated","run","escalated","template_applied"].map(a => (
+              <option key={a} value={a}>{a.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase())}</option>
             ))}
           </select>
         </div>

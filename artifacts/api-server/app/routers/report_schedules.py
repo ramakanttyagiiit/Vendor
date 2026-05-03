@@ -109,6 +109,8 @@ def delete_schedule(
     db: Session = Depends(get_db),
 ):
     s = _get_or_404(db, id)
+    create_audit_log(db, "report_schedule", s.id, "deleted", current_user.id,
+                     description=f"Report schedule '{s.name}' deleted")
     db.delete(s)
     db.commit()
 
@@ -121,9 +123,12 @@ def run_schedule_now(
 ):
     s = _get_or_404(db, id)
     sent = _execute_schedule(s, db)
-    if sent:
-        return {"message": f"Report sent to {len(s.recipients)} recipient(s)"}
-    return {"message": "Report generated (email not sent — SMTP not configured)"}
+    msg = (f"Report sent to {len(s.recipients)} recipient(s)"
+           if sent else "Report generated (email not sent — SMTP not configured)")
+    create_audit_log(db, "report_schedule", s.id, "run", current_user.id,
+                     description=f"Report schedule '{s.name}' manually triggered — {msg}")
+    db.commit()
+    return {"message": msg}
 
 
 def run_due_schedules(db: Session):

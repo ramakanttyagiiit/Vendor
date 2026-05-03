@@ -667,3 +667,191 @@ class VendorStats(BaseModel):
     blacklistedCount: int
     pendingApproval: int
     approvedThisMonth: int
+
+
+# ── OCR ───────────────────────────────────────────────────────────────────────
+
+class OcrExtractOut(BaseModel):
+    rawText: str
+    extractedFields: dict
+    pageCount: int = 1
+    fileName: str = ""
+
+
+# ── ESCALATION ────────────────────────────────────────────────────────────────
+
+class EscalationLevelOut(BaseModel):
+    id: int
+    matrixId: int
+    levelNumber: int
+    thresholdHours: int
+    label: str
+    assigneeUserIds: List[int]
+    notifyUserIds: List[int]
+    actionType: str
+
+
+class CreateEscalationLevelBody(BaseModel):
+    levelNumber: int
+    thresholdHours: int
+    label: str
+    assigneeUserIds: Optional[List[int]] = []
+    notifyUserIds: Optional[List[int]] = []
+    actionType: Optional[str] = "notify"
+
+
+class UpdateEscalationLevelBody(BaseModel):
+    levelNumber: Optional[int] = None
+    thresholdHours: Optional[int] = None
+    label: Optional[str] = None
+    assigneeUserIds: Optional[List[int]] = None
+    notifyUserIds: Optional[List[int]] = None
+    actionType: Optional[str] = None
+
+
+class EscalationMatrixOut(BaseModel):
+    id: int
+    name: str
+    description: Optional[str] = None
+    isActive: bool
+    levels: List[EscalationLevelOut]
+    createdBy: Optional[int] = None
+    createdAt: datetime
+
+
+class CreateEscalationMatrixBody(BaseModel):
+    name: str
+    description: Optional[str] = None
+    levels: Optional[List[CreateEscalationLevelBody]] = []
+
+
+class UpdateEscalationMatrixBody(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    isActive: Optional[bool] = None
+
+
+class TriggeredLevelOut(BaseModel):
+    matrixName: str
+    levelNumber: int
+    label: str
+    thresholdHours: int
+    actionType: str
+    assigneeUserIds: List[int]
+    notifyUserIds: List[int]
+
+
+class OverdueTaskEscalationOut(BaseModel):
+    taskId: int
+    taskRef: str
+    title: str
+    status: str
+    dueDate: datetime
+    hoursOverdue: int
+    triggeredLevels: List[TriggeredLevelOut]
+
+
+# ── ASSIGNMENT RULES ──────────────────────────────────────────────────────────
+
+class AssignmentRuleOut(BaseModel):
+    id: int
+    name: str
+    ruleType: str
+    conditions: dict
+    userPool: List[int]
+    priority: int
+    isActive: bool
+    createdBy: Optional[int] = None
+    createdAt: datetime
+
+
+class CreateAssignmentRuleBody(BaseModel):
+    name: str
+    ruleType: str
+    conditions: Optional[dict] = {}
+    userPool: List[int]
+    priority: Optional[int] = 0
+
+
+class UpdateAssignmentRuleBody(BaseModel):
+    name: Optional[str] = None
+    ruleType: Optional[str] = None
+    conditions: Optional[dict] = None
+    userPool: Optional[List[int]] = None
+    priority: Optional[int] = None
+    isActive: Optional[bool] = None
+
+
+class ApplyAssignmentBody(BaseModel):
+    priority: Optional[str] = None
+    departmentId: Optional[int] = None
+    skills: Optional[List[str]] = []
+
+
+class AssignmentTestOut(BaseModel):
+    assignedUserId: Optional[int] = None
+    assignedUserName: Optional[str] = None
+    reason: str
+    ruleId: Optional[int] = None
+    ruleName: Optional[str] = None
+
+
+# ── WORKFLOW TEMPLATES ────────────────────────────────────────────────────────
+
+class TemplateStepOut(BaseModel):
+    id: int
+    templateId: int
+    title: str
+    description: Optional[str] = None
+    stepOrder: int
+    dependsOn: List[int]
+    assignedRole: Optional[str] = None
+    dueOffsetDays: int
+
+
+class CreateTemplateStepBody(BaseModel):
+    title: str
+    description: Optional[str] = None
+    stepOrder: int
+    dependsOn: Optional[List[int]] = []
+    assignedRole: Optional[str] = None
+    dueOffsetDays: Optional[int] = 1
+
+
+class UpdateTemplateStepBody(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    stepOrder: Optional[int] = None
+    dependsOn: Optional[List[int]] = None
+    assignedRole: Optional[str] = None
+    dueOffsetDays: Optional[int] = None
+
+
+class WorkflowTemplateOut(BaseModel):
+    id: int
+    name: str
+    description: Optional[str] = None
+    isActive: bool
+    steps: List[TemplateStepOut]
+    createdBy: Optional[int] = None
+    createdAt: datetime
+
+
+class CreateWorkflowTemplateBody(BaseModel):
+    name: str
+    description: Optional[str] = None
+    steps: Optional[List[CreateTemplateStepBody]] = []
+
+
+class UpdateWorkflowTemplateBody(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    isActive: Optional[bool] = None
+
+
+class ApplyTemplateOut(BaseModel):
+    templateId: int
+    templateName: str
+    parentTaskId: int
+    subtasksCreated: int
+    subtaskIds: List[int]

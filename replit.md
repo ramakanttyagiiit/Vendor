@@ -38,10 +38,13 @@ All pages built with shadcn/ui components, indigo/cyan/slate color theme:
 - `/tasks/new` — Create task with vendor multi-select, form template, SLA config
 - `/tasks/:id` — Task detail with comments, subtasks, audit trail, approve/reject actions
 - `/forms` — Form template grid with publish status
-- `/forms/new` + `/forms/:id` — Dynamic form builder (field types, options, drag labels)
+- `/forms/:id` — Form builder with OCR "Extract from Doc" panel (PDF/image/txt → auto-detect fields)
+- `/escalation` — Escalation Matrix builder (multi-level time-based chains, enable/disable)
+- `/assignment-rules` — Auto-Assignment Rules (round-robin / load-balanced / skill-based, priority ordering)
+- `/workflow-templates` — Workflow Templates (step dependency graph, apply to task → generates subtasks)
 - `/departments` — Department CRUD with head assignment
 - `/notifications` — Notification feed with mark-as-read, badge count in sidebar
-- `/audit` — Full audit trail with entity type filter
+- `/audit` — Full audit trail with entity type + action filters (including role, report_schedule, escalation_matrix, assignment_rule, workflow_template events)
 - `/settings` — App branding (name/logo/colors), system settings, SLA config CRUD
 
 ## Auth
@@ -71,7 +74,9 @@ artifacts/api-server/
 │   ├── auth.py          # JWT + bcrypt auth
 │   ├── utils.py         # Shared utilities
 │   └── routers/         # auth, users, vendors, forms, tasks, departments,
-│                        # notifications, audit, settings, dashboard
+│                        # notifications, audit, settings, dashboard, reports,
+│                        # roles, report_schedules, ocr, escalation,
+│                        # assignment_rules, workflow_templates
 └── run.py               # uvicorn entrypoint
 ```
 

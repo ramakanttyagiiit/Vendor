@@ -18,14 +18,20 @@ import type {
 
 import type {
   AppSettings,
+  ApplyAssignmentBody,
+  ApplyTemplateOut,
   ApproveTaskBody,
   ApproveVendorBody,
+  AssignmentRuleOut,
+  AssignmentTestOut,
   AuditLog,
   AuditLogListResponse,
   AuthResponse,
   ChangePasswordBody,
+  CreateAssignmentRuleBody,
   CreateCommentBody,
   CreateDepartmentBody,
+  CreateEscalationMatrixBody,
   CreateFormBody,
   CreateReportScheduleBody,
   CreateRoleBody,
@@ -33,13 +39,16 @@ import type {
   CreateTaskBody,
   CreateUserBody,
   CreateVendorBody,
+  CreateWorkflowTemplateBody,
   DashboardSummary,
   Department,
   DepartmentTaskStat,
   ErrorResponse,
+  EscalationMatrixOut,
   ExportAuditParams,
   ExportTasksParams,
   ExportVendorsParams,
+  ExtractOcrDocumentBody,
   Form,
   FormListResponse,
   GetRecentActivityParams,
@@ -55,6 +64,8 @@ import type {
   MessageResponse,
   Notification,
   NotificationListResponse,
+  OcrExtractOut,
+  OverdueTaskEscalationOut,
   Permission,
   RefreshTokenBody,
   RejectBody,
@@ -70,7 +81,9 @@ import type {
   TaskComment,
   TaskListResponse,
   TrendDataPoint,
+  UpdateAssignmentRuleBody,
   UpdateDepartmentBody,
+  UpdateEscalationMatrixBody,
   UpdateFormBody,
   UpdateReportScheduleBody,
   UpdateRoleBody,
@@ -79,6 +92,7 @@ import type {
   UpdateTaskBody,
   UpdateUserBody,
   UpdateVendorBody,
+  UpdateWorkflowTemplateBody,
   UploadDocumentBody,
   User,
   UserListResponse,
@@ -87,6 +101,7 @@ import type {
   VendorListResponse,
   VendorPerformance,
   VendorStats,
+  WorkflowTemplateOut,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -6596,3 +6611,1517 @@ export function useGetVendorStats<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Extract text and fields from uploaded document
+ */
+export const getExtractOcrDocumentUrl = () => {
+  return `/api/ocr/extract`;
+};
+
+export const extractOcrDocument = async (
+  extractOcrDocumentBody: ExtractOcrDocumentBody,
+  options?: RequestInit,
+): Promise<OcrExtractOut> => {
+  const formData = new FormData();
+  formData.append(`file`, extractOcrDocumentBody.file);
+
+  return customFetch<OcrExtractOut>(getExtractOcrDocumentUrl(), {
+    ...options,
+    method: "POST",
+    body: formData,
+  });
+};
+
+export const getExtractOcrDocumentMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof extractOcrDocument>>,
+    TError,
+    { data: BodyType<ExtractOcrDocumentBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof extractOcrDocument>>,
+  TError,
+  { data: BodyType<ExtractOcrDocumentBody> },
+  TContext
+> => {
+  const mutationKey = ["extractOcrDocument"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof extractOcrDocument>>,
+    { data: BodyType<ExtractOcrDocumentBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return extractOcrDocument(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ExtractOcrDocumentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof extractOcrDocument>>
+>;
+export type ExtractOcrDocumentMutationBody = BodyType<ExtractOcrDocumentBody>;
+export type ExtractOcrDocumentMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Extract text and fields from uploaded document
+ */
+export const useExtractOcrDocument = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof extractOcrDocument>>,
+    TError,
+    { data: BodyType<ExtractOcrDocumentBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof extractOcrDocument>>,
+  TError,
+  { data: BodyType<ExtractOcrDocumentBody> },
+  TContext
+> => {
+  return useMutation(getExtractOcrDocumentMutationOptions(options));
+};
+
+/**
+ * @summary List escalation matrices
+ */
+export const getListEscalationMatricesUrl = () => {
+  return `/api/escalation`;
+};
+
+export const listEscalationMatrices = async (
+  options?: RequestInit,
+): Promise<EscalationMatrixOut[]> => {
+  return customFetch<EscalationMatrixOut[]>(getListEscalationMatricesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListEscalationMatricesQueryKey = () => {
+  return [`/api/escalation`] as const;
+};
+
+export const getListEscalationMatricesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listEscalationMatrices>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listEscalationMatrices>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListEscalationMatricesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listEscalationMatrices>>
+  > = ({ signal }) => listEscalationMatrices({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listEscalationMatrices>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListEscalationMatricesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listEscalationMatrices>>
+>;
+export type ListEscalationMatricesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List escalation matrices
+ */
+
+export function useListEscalationMatrices<
+  TData = Awaited<ReturnType<typeof listEscalationMatrices>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listEscalationMatrices>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListEscalationMatricesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create escalation matrix
+ */
+export const getCreateEscalationMatrixUrl = () => {
+  return `/api/escalation`;
+};
+
+export const createEscalationMatrix = async (
+  createEscalationMatrixBody: CreateEscalationMatrixBody,
+  options?: RequestInit,
+): Promise<EscalationMatrixOut> => {
+  return customFetch<EscalationMatrixOut>(getCreateEscalationMatrixUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createEscalationMatrixBody),
+  });
+};
+
+export const getCreateEscalationMatrixMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createEscalationMatrix>>,
+    TError,
+    { data: BodyType<CreateEscalationMatrixBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createEscalationMatrix>>,
+  TError,
+  { data: BodyType<CreateEscalationMatrixBody> },
+  TContext
+> => {
+  const mutationKey = ["createEscalationMatrix"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createEscalationMatrix>>,
+    { data: BodyType<CreateEscalationMatrixBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createEscalationMatrix(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateEscalationMatrixMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createEscalationMatrix>>
+>;
+export type CreateEscalationMatrixMutationBody =
+  BodyType<CreateEscalationMatrixBody>;
+export type CreateEscalationMatrixMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create escalation matrix
+ */
+export const useCreateEscalationMatrix = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createEscalationMatrix>>,
+    TError,
+    { data: BodyType<CreateEscalationMatrixBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createEscalationMatrix>>,
+  TError,
+  { data: BodyType<CreateEscalationMatrixBody> },
+  TContext
+> => {
+  return useMutation(getCreateEscalationMatrixMutationOptions(options));
+};
+
+/**
+ * @summary Get escalation matrix
+ */
+export const getGetEscalationMatrixUrl = (id: number) => {
+  return `/api/escalation/${id}`;
+};
+
+export const getEscalationMatrix = async (
+  id: number,
+  options?: RequestInit,
+): Promise<EscalationMatrixOut> => {
+  return customFetch<EscalationMatrixOut>(getGetEscalationMatrixUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetEscalationMatrixQueryKey = (id: number) => {
+  return [`/api/escalation/${id}`] as const;
+};
+
+export const getGetEscalationMatrixQueryOptions = <
+  TData = Awaited<ReturnType<typeof getEscalationMatrix>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getEscalationMatrix>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetEscalationMatrixQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getEscalationMatrix>>
+  > = ({ signal }) => getEscalationMatrix(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getEscalationMatrix>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetEscalationMatrixQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getEscalationMatrix>>
+>;
+export type GetEscalationMatrixQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get escalation matrix
+ */
+
+export function useGetEscalationMatrix<
+  TData = Awaited<ReturnType<typeof getEscalationMatrix>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getEscalationMatrix>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetEscalationMatrixQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update escalation matrix
+ */
+export const getUpdateEscalationMatrixUrl = (id: number) => {
+  return `/api/escalation/${id}`;
+};
+
+export const updateEscalationMatrix = async (
+  id: number,
+  updateEscalationMatrixBody: UpdateEscalationMatrixBody,
+  options?: RequestInit,
+): Promise<EscalationMatrixOut> => {
+  return customFetch<EscalationMatrixOut>(getUpdateEscalationMatrixUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateEscalationMatrixBody),
+  });
+};
+
+export const getUpdateEscalationMatrixMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateEscalationMatrix>>,
+    TError,
+    { id: number; data: BodyType<UpdateEscalationMatrixBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateEscalationMatrix>>,
+  TError,
+  { id: number; data: BodyType<UpdateEscalationMatrixBody> },
+  TContext
+> => {
+  const mutationKey = ["updateEscalationMatrix"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateEscalationMatrix>>,
+    { id: number; data: BodyType<UpdateEscalationMatrixBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateEscalationMatrix(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateEscalationMatrixMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateEscalationMatrix>>
+>;
+export type UpdateEscalationMatrixMutationBody =
+  BodyType<UpdateEscalationMatrixBody>;
+export type UpdateEscalationMatrixMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update escalation matrix
+ */
+export const useUpdateEscalationMatrix = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateEscalationMatrix>>,
+    TError,
+    { id: number; data: BodyType<UpdateEscalationMatrixBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateEscalationMatrix>>,
+  TError,
+  { id: number; data: BodyType<UpdateEscalationMatrixBody> },
+  TContext
+> => {
+  return useMutation(getUpdateEscalationMatrixMutationOptions(options));
+};
+
+/**
+ * @summary Delete escalation matrix
+ */
+export const getDeleteEscalationMatrixUrl = (id: number) => {
+  return `/api/escalation/${id}`;
+};
+
+export const deleteEscalationMatrix = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteEscalationMatrixUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteEscalationMatrixMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteEscalationMatrix>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteEscalationMatrix>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteEscalationMatrix"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteEscalationMatrix>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteEscalationMatrix(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteEscalationMatrixMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteEscalationMatrix>>
+>;
+
+export type DeleteEscalationMatrixMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete escalation matrix
+ */
+export const useDeleteEscalationMatrix = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteEscalationMatrix>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteEscalationMatrix>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteEscalationMatrixMutationOptions(options));
+};
+
+/**
+ * @summary Get overdue tasks with triggered escalation levels
+ */
+export const getGetOverdueTasksUrl = () => {
+  return `/api/escalation/overdue/tasks`;
+};
+
+export const getOverdueTasks = async (
+  options?: RequestInit,
+): Promise<OverdueTaskEscalationOut[]> => {
+  return customFetch<OverdueTaskEscalationOut[]>(getGetOverdueTasksUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetOverdueTasksQueryKey = () => {
+  return [`/api/escalation/overdue/tasks`] as const;
+};
+
+export const getGetOverdueTasksQueryOptions = <
+  TData = Awaited<ReturnType<typeof getOverdueTasks>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getOverdueTasks>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetOverdueTasksQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getOverdueTasks>>> = ({
+    signal,
+  }) => getOverdueTasks({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getOverdueTasks>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetOverdueTasksQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getOverdueTasks>>
+>;
+export type GetOverdueTasksQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get overdue tasks with triggered escalation levels
+ */
+
+export function useGetOverdueTasks<
+  TData = Awaited<ReturnType<typeof getOverdueTasks>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getOverdueTasks>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetOverdueTasksQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary List assignment rules
+ */
+export const getListAssignmentRulesUrl = () => {
+  return `/api/assignment-rules`;
+};
+
+export const listAssignmentRules = async (
+  options?: RequestInit,
+): Promise<AssignmentRuleOut[]> => {
+  return customFetch<AssignmentRuleOut[]>(getListAssignmentRulesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListAssignmentRulesQueryKey = () => {
+  return [`/api/assignment-rules`] as const;
+};
+
+export const getListAssignmentRulesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAssignmentRules>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAssignmentRules>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListAssignmentRulesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listAssignmentRules>>
+  > = ({ signal }) => listAssignmentRules({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAssignmentRules>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAssignmentRulesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAssignmentRules>>
+>;
+export type ListAssignmentRulesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List assignment rules
+ */
+
+export function useListAssignmentRules<
+  TData = Awaited<ReturnType<typeof listAssignmentRules>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAssignmentRules>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAssignmentRulesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create assignment rule
+ */
+export const getCreateAssignmentRuleUrl = () => {
+  return `/api/assignment-rules`;
+};
+
+export const createAssignmentRule = async (
+  createAssignmentRuleBody: CreateAssignmentRuleBody,
+  options?: RequestInit,
+): Promise<AssignmentRuleOut> => {
+  return customFetch<AssignmentRuleOut>(getCreateAssignmentRuleUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createAssignmentRuleBody),
+  });
+};
+
+export const getCreateAssignmentRuleMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAssignmentRule>>,
+    TError,
+    { data: BodyType<CreateAssignmentRuleBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createAssignmentRule>>,
+  TError,
+  { data: BodyType<CreateAssignmentRuleBody> },
+  TContext
+> => {
+  const mutationKey = ["createAssignmentRule"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createAssignmentRule>>,
+    { data: BodyType<CreateAssignmentRuleBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createAssignmentRule(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateAssignmentRuleMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createAssignmentRule>>
+>;
+export type CreateAssignmentRuleMutationBody =
+  BodyType<CreateAssignmentRuleBody>;
+export type CreateAssignmentRuleMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create assignment rule
+ */
+export const useCreateAssignmentRule = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAssignmentRule>>,
+    TError,
+    { data: BodyType<CreateAssignmentRuleBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createAssignmentRule>>,
+  TError,
+  { data: BodyType<CreateAssignmentRuleBody> },
+  TContext
+> => {
+  return useMutation(getCreateAssignmentRuleMutationOptions(options));
+};
+
+/**
+ * @summary Test assignment rules and get best matching user
+ */
+export const getApplyAssignmentRulesUrl = () => {
+  return `/api/assignment-rules/apply`;
+};
+
+export const applyAssignmentRules = async (
+  applyAssignmentBody: ApplyAssignmentBody,
+  options?: RequestInit,
+): Promise<AssignmentTestOut> => {
+  return customFetch<AssignmentTestOut>(getApplyAssignmentRulesUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(applyAssignmentBody),
+  });
+};
+
+export const getApplyAssignmentRulesMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof applyAssignmentRules>>,
+    TError,
+    { data: BodyType<ApplyAssignmentBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof applyAssignmentRules>>,
+  TError,
+  { data: BodyType<ApplyAssignmentBody> },
+  TContext
+> => {
+  const mutationKey = ["applyAssignmentRules"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof applyAssignmentRules>>,
+    { data: BodyType<ApplyAssignmentBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return applyAssignmentRules(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ApplyAssignmentRulesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof applyAssignmentRules>>
+>;
+export type ApplyAssignmentRulesMutationBody = BodyType<ApplyAssignmentBody>;
+export type ApplyAssignmentRulesMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Test assignment rules and get best matching user
+ */
+export const useApplyAssignmentRules = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof applyAssignmentRules>>,
+    TError,
+    { data: BodyType<ApplyAssignmentBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof applyAssignmentRules>>,
+  TError,
+  { data: BodyType<ApplyAssignmentBody> },
+  TContext
+> => {
+  return useMutation(getApplyAssignmentRulesMutationOptions(options));
+};
+
+/**
+ * @summary Update assignment rule
+ */
+export const getUpdateAssignmentRuleUrl = (id: number) => {
+  return `/api/assignment-rules/${id}`;
+};
+
+export const updateAssignmentRule = async (
+  id: number,
+  updateAssignmentRuleBody: UpdateAssignmentRuleBody,
+  options?: RequestInit,
+): Promise<AssignmentRuleOut> => {
+  return customFetch<AssignmentRuleOut>(getUpdateAssignmentRuleUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateAssignmentRuleBody),
+  });
+};
+
+export const getUpdateAssignmentRuleMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAssignmentRule>>,
+    TError,
+    { id: number; data: BodyType<UpdateAssignmentRuleBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateAssignmentRule>>,
+  TError,
+  { id: number; data: BodyType<UpdateAssignmentRuleBody> },
+  TContext
+> => {
+  const mutationKey = ["updateAssignmentRule"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateAssignmentRule>>,
+    { id: number; data: BodyType<UpdateAssignmentRuleBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateAssignmentRule(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateAssignmentRuleMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateAssignmentRule>>
+>;
+export type UpdateAssignmentRuleMutationBody =
+  BodyType<UpdateAssignmentRuleBody>;
+export type UpdateAssignmentRuleMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update assignment rule
+ */
+export const useUpdateAssignmentRule = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAssignmentRule>>,
+    TError,
+    { id: number; data: BodyType<UpdateAssignmentRuleBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateAssignmentRule>>,
+  TError,
+  { id: number; data: BodyType<UpdateAssignmentRuleBody> },
+  TContext
+> => {
+  return useMutation(getUpdateAssignmentRuleMutationOptions(options));
+};
+
+/**
+ * @summary Delete assignment rule
+ */
+export const getDeleteAssignmentRuleUrl = (id: number) => {
+  return `/api/assignment-rules/${id}`;
+};
+
+export const deleteAssignmentRule = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteAssignmentRuleUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteAssignmentRuleMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAssignmentRule>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteAssignmentRule>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteAssignmentRule"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteAssignmentRule>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteAssignmentRule(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteAssignmentRuleMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteAssignmentRule>>
+>;
+
+export type DeleteAssignmentRuleMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete assignment rule
+ */
+export const useDeleteAssignmentRule = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAssignmentRule>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteAssignmentRule>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteAssignmentRuleMutationOptions(options));
+};
+
+/**
+ * @summary List workflow templates
+ */
+export const getListWorkflowTemplatesUrl = () => {
+  return `/api/workflow-templates`;
+};
+
+export const listWorkflowTemplates = async (
+  options?: RequestInit,
+): Promise<WorkflowTemplateOut[]> => {
+  return customFetch<WorkflowTemplateOut[]>(getListWorkflowTemplatesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListWorkflowTemplatesQueryKey = () => {
+  return [`/api/workflow-templates`] as const;
+};
+
+export const getListWorkflowTemplatesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listWorkflowTemplates>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listWorkflowTemplates>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListWorkflowTemplatesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listWorkflowTemplates>>
+  > = ({ signal }) => listWorkflowTemplates({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listWorkflowTemplates>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListWorkflowTemplatesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listWorkflowTemplates>>
+>;
+export type ListWorkflowTemplatesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List workflow templates
+ */
+
+export function useListWorkflowTemplates<
+  TData = Awaited<ReturnType<typeof listWorkflowTemplates>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listWorkflowTemplates>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListWorkflowTemplatesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create workflow template
+ */
+export const getCreateWorkflowTemplateUrl = () => {
+  return `/api/workflow-templates`;
+};
+
+export const createWorkflowTemplate = async (
+  createWorkflowTemplateBody: CreateWorkflowTemplateBody,
+  options?: RequestInit,
+): Promise<WorkflowTemplateOut> => {
+  return customFetch<WorkflowTemplateOut>(getCreateWorkflowTemplateUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createWorkflowTemplateBody),
+  });
+};
+
+export const getCreateWorkflowTemplateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createWorkflowTemplate>>,
+    TError,
+    { data: BodyType<CreateWorkflowTemplateBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createWorkflowTemplate>>,
+  TError,
+  { data: BodyType<CreateWorkflowTemplateBody> },
+  TContext
+> => {
+  const mutationKey = ["createWorkflowTemplate"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createWorkflowTemplate>>,
+    { data: BodyType<CreateWorkflowTemplateBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createWorkflowTemplate(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateWorkflowTemplateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createWorkflowTemplate>>
+>;
+export type CreateWorkflowTemplateMutationBody =
+  BodyType<CreateWorkflowTemplateBody>;
+export type CreateWorkflowTemplateMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create workflow template
+ */
+export const useCreateWorkflowTemplate = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createWorkflowTemplate>>,
+    TError,
+    { data: BodyType<CreateWorkflowTemplateBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createWorkflowTemplate>>,
+  TError,
+  { data: BodyType<CreateWorkflowTemplateBody> },
+  TContext
+> => {
+  return useMutation(getCreateWorkflowTemplateMutationOptions(options));
+};
+
+/**
+ * @summary Get workflow template
+ */
+export const getGetWorkflowTemplateUrl = (id: number) => {
+  return `/api/workflow-templates/${id}`;
+};
+
+export const getWorkflowTemplate = async (
+  id: number,
+  options?: RequestInit,
+): Promise<WorkflowTemplateOut> => {
+  return customFetch<WorkflowTemplateOut>(getGetWorkflowTemplateUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetWorkflowTemplateQueryKey = (id: number) => {
+  return [`/api/workflow-templates/${id}`] as const;
+};
+
+export const getGetWorkflowTemplateQueryOptions = <
+  TData = Awaited<ReturnType<typeof getWorkflowTemplate>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getWorkflowTemplate>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetWorkflowTemplateQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getWorkflowTemplate>>
+  > = ({ signal }) => getWorkflowTemplate(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getWorkflowTemplate>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetWorkflowTemplateQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getWorkflowTemplate>>
+>;
+export type GetWorkflowTemplateQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get workflow template
+ */
+
+export function useGetWorkflowTemplate<
+  TData = Awaited<ReturnType<typeof getWorkflowTemplate>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getWorkflowTemplate>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetWorkflowTemplateQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update workflow template
+ */
+export const getUpdateWorkflowTemplateUrl = (id: number) => {
+  return `/api/workflow-templates/${id}`;
+};
+
+export const updateWorkflowTemplate = async (
+  id: number,
+  updateWorkflowTemplateBody: UpdateWorkflowTemplateBody,
+  options?: RequestInit,
+): Promise<WorkflowTemplateOut> => {
+  return customFetch<WorkflowTemplateOut>(getUpdateWorkflowTemplateUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateWorkflowTemplateBody),
+  });
+};
+
+export const getUpdateWorkflowTemplateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateWorkflowTemplate>>,
+    TError,
+    { id: number; data: BodyType<UpdateWorkflowTemplateBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateWorkflowTemplate>>,
+  TError,
+  { id: number; data: BodyType<UpdateWorkflowTemplateBody> },
+  TContext
+> => {
+  const mutationKey = ["updateWorkflowTemplate"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateWorkflowTemplate>>,
+    { id: number; data: BodyType<UpdateWorkflowTemplateBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateWorkflowTemplate(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateWorkflowTemplateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateWorkflowTemplate>>
+>;
+export type UpdateWorkflowTemplateMutationBody =
+  BodyType<UpdateWorkflowTemplateBody>;
+export type UpdateWorkflowTemplateMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update workflow template
+ */
+export const useUpdateWorkflowTemplate = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateWorkflowTemplate>>,
+    TError,
+    { id: number; data: BodyType<UpdateWorkflowTemplateBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateWorkflowTemplate>>,
+  TError,
+  { id: number; data: BodyType<UpdateWorkflowTemplateBody> },
+  TContext
+> => {
+  return useMutation(getUpdateWorkflowTemplateMutationOptions(options));
+};
+
+/**
+ * @summary Delete workflow template
+ */
+export const getDeleteWorkflowTemplateUrl = (id: number) => {
+  return `/api/workflow-templates/${id}`;
+};
+
+export const deleteWorkflowTemplate = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteWorkflowTemplateUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteWorkflowTemplateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteWorkflowTemplate>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteWorkflowTemplate>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteWorkflowTemplate"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteWorkflowTemplate>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteWorkflowTemplate(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteWorkflowTemplateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteWorkflowTemplate>>
+>;
+
+export type DeleteWorkflowTemplateMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete workflow template
+ */
+export const useDeleteWorkflowTemplate = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteWorkflowTemplate>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteWorkflowTemplate>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteWorkflowTemplateMutationOptions(options));
+};
+
+/**
+ * @summary Apply template to a task (generate subtasks)
+ */
+export const getApplyWorkflowTemplateUrl = (id: number, taskId: number) => {
+  return `/api/workflow-templates/${id}/apply/${taskId}`;
+};
+
+export const applyWorkflowTemplate = async (
+  id: number,
+  taskId: number,
+  options?: RequestInit,
+): Promise<ApplyTemplateOut> => {
+  return customFetch<ApplyTemplateOut>(
+    getApplyWorkflowTemplateUrl(id, taskId),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
+};
+
+export const getApplyWorkflowTemplateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof applyWorkflowTemplate>>,
+    TError,
+    { id: number; taskId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof applyWorkflowTemplate>>,
+  TError,
+  { id: number; taskId: number },
+  TContext
+> => {
+  const mutationKey = ["applyWorkflowTemplate"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof applyWorkflowTemplate>>,
+    { id: number; taskId: number }
+  > = (props) => {
+    const { id, taskId } = props ?? {};
+
+    return applyWorkflowTemplate(id, taskId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ApplyWorkflowTemplateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof applyWorkflowTemplate>>
+>;
+
+export type ApplyWorkflowTemplateMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Apply template to a task (generate subtasks)
+ */
+export const useApplyWorkflowTemplate = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof applyWorkflowTemplate>>,
+    TError,
+    { id: number; taskId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof applyWorkflowTemplate>>,
+  TError,
+  { id: number; taskId: number },
+  TContext
+> => {
+  return useMutation(getApplyWorkflowTemplateMutationOptions(options));
+};

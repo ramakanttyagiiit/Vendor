@@ -233,6 +233,67 @@ class RolePermission(Base):
     can_access = Column(Boolean, nullable=False, default=True)
 
 
+class EscalationMatrix(Base):
+    __tablename__ = "escalation_matrices"
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False)
+    description = Column(Text, nullable=True)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class EscalationLevel(Base):
+    __tablename__ = "escalation_levels"
+    id = Column(Integer, primary_key=True, index=True)
+    matrix_id = Column(Integer, ForeignKey("escalation_matrices.id"), nullable=False, index=True)
+    level_number = Column(Integer, nullable=False)
+    threshold_hours = Column(Integer, nullable=False)
+    label = Column(String, nullable=False)
+    assignee_user_ids = Column(JSON, nullable=False, default=list)
+    notify_user_ids = Column(JSON, nullable=False, default=list)
+    action_type = Column(String, nullable=False, default="notify")  # notify | reassign | both
+
+
+class AssignmentRule(Base):
+    __tablename__ = "assignment_rules"
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False)
+    rule_type = Column(String, nullable=False)  # round_robin | load_balanced | skill_based
+    conditions = Column(JSON, nullable=False, default=dict)
+    user_pool = Column(JSON, nullable=False, default=list)
+    priority = Column(Integer, nullable=False, default=0)
+    last_assigned_index = Column(Integer, nullable=False, default=0)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class WorkflowTemplate(Base):
+    __tablename__ = "workflow_templates"
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False)
+    description = Column(Text, nullable=True)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class TemplateStep(Base):
+    __tablename__ = "template_steps"
+    id = Column(Integer, primary_key=True, index=True)
+    template_id = Column(Integer, ForeignKey("workflow_templates.id"), nullable=False, index=True)
+    title = Column(String, nullable=False)
+    description = Column(Text, nullable=True)
+    step_order = Column(Integer, nullable=False, default=0)
+    depends_on = Column(JSON, nullable=False, default=list)
+    assigned_role = Column(String, nullable=True)
+    due_offset_days = Column(Integer, nullable=False, default=1)
+
+
 class ReportSchedule(Base):
     __tablename__ = "report_schedules"
     id = Column(Integer, primary_key=True, index=True)

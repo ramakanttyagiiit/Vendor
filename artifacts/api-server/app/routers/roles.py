@@ -90,6 +90,8 @@ def delete_role(
     role = _get_or_404(db, id)
     if role.is_system:
         raise HTTPException(status_code=400, detail="Cannot delete system roles")
+    create_audit_log(db, "role", role.id, "deleted", current_user.id,
+                     description=f"Role '{role.name}' deleted")
     db.query(models.RolePermission).filter(models.RolePermission.role_name == role.name).delete()
     db.delete(role)
     db.commit()

@@ -883,6 +883,178 @@ export interface UpdateReportScheduleBody {
   isActive?: boolean;
 }
 
+export type OcrExtractOutExtractedFields = { [key: string]: unknown };
+
+export interface OcrExtractOut {
+  rawText: string;
+  extractedFields: OcrExtractOutExtractedFields;
+  pageCount: number;
+  fileName: string;
+}
+
+export interface EscalationLevelOut {
+  id: number;
+  matrixId: number;
+  levelNumber: number;
+  thresholdHours: number;
+  label: string;
+  assigneeUserIds: number[];
+  notifyUserIds: number[];
+  actionType: string;
+}
+
+export interface EscalationMatrixOut {
+  id: number;
+  name: string;
+  description?: string | null;
+  isActive: boolean;
+  levels: EscalationLevelOut[];
+  createdBy?: number | null;
+  createdAt: string;
+}
+
+export interface CreateEscalationLevelBody {
+  levelNumber: number;
+  thresholdHours: number;
+  label: string;
+  assigneeUserIds?: number[];
+  notifyUserIds?: number[];
+  actionType?: string;
+}
+
+export interface CreateEscalationMatrixBody {
+  name: string;
+  description?: string | null;
+  levels?: CreateEscalationLevelBody[];
+}
+
+export interface UpdateEscalationMatrixBody {
+  name?: string | null;
+  description?: string | null;
+  isActive?: boolean | null;
+}
+
+export interface TriggeredLevelOut {
+  matrixName: string;
+  levelNumber: number;
+  label: string;
+  thresholdHours: number;
+  actionType: string;
+  assigneeUserIds: number[];
+  notifyUserIds: number[];
+}
+
+export interface OverdueTaskEscalationOut {
+  taskId: number;
+  taskRef: string;
+  title: string;
+  status: string;
+  dueDate: string;
+  hoursOverdue: number;
+  triggeredLevels: TriggeredLevelOut[];
+}
+
+export type AssignmentRuleOutConditions = { [key: string]: unknown };
+
+export interface AssignmentRuleOut {
+  id: number;
+  name: string;
+  ruleType: string;
+  conditions: AssignmentRuleOutConditions;
+  userPool: number[];
+  priority: number;
+  isActive: boolean;
+  createdBy?: number | null;
+  createdAt: string;
+}
+
+export type CreateAssignmentRuleBodyConditions = { [key: string]: unknown };
+
+export interface CreateAssignmentRuleBody {
+  name: string;
+  ruleType: string;
+  conditions?: CreateAssignmentRuleBodyConditions;
+  userPool: number[];
+  priority?: number;
+}
+
+export type UpdateAssignmentRuleBodyConditions = {
+  [key: string]: unknown;
+} | null;
+
+export interface UpdateAssignmentRuleBody {
+  name?: string | null;
+  ruleType?: string | null;
+  conditions?: UpdateAssignmentRuleBodyConditions;
+  userPool?: number[] | null;
+  priority?: number | null;
+  isActive?: boolean | null;
+}
+
+export interface ApplyAssignmentBody {
+  priority?: string | null;
+  departmentId?: number | null;
+  skills?: string[];
+}
+
+export interface AssignmentTestOut {
+  assignedUserId?: number | null;
+  assignedUserName?: string | null;
+  reason: string;
+  ruleId?: number | null;
+  ruleName?: string | null;
+}
+
+export interface TemplateStepOut {
+  id: number;
+  templateId: number;
+  title: string;
+  description?: string | null;
+  stepOrder: number;
+  dependsOn: number[];
+  assignedRole?: string | null;
+  dueOffsetDays: number;
+}
+
+export interface WorkflowTemplateOut {
+  id: number;
+  name: string;
+  description?: string | null;
+  isActive: boolean;
+  steps: TemplateStepOut[];
+  createdBy?: number | null;
+  createdAt: string;
+}
+
+export interface CreateTemplateStepBody {
+  title: string;
+  description?: string | null;
+  stepOrder: number;
+  dependsOn?: number[];
+  assignedRole?: string | null;
+  dueOffsetDays?: number;
+}
+
+export interface CreateWorkflowTemplateBody {
+  name: string;
+  description?: string | null;
+  steps?: CreateTemplateStepBody[];
+}
+
+export interface UpdateWorkflowTemplateBody {
+  name?: string | null;
+  description?: string | null;
+  isActive?: boolean | null;
+}
+
+export interface ApplyTemplateOut {
+  templateId: number;
+  templateName: string;
+  parentTaskId: number;
+  subtasksCreated: number;
+  subtaskIds: number[];
+}
+
 export type ListUsersParams = {
   page?: number;
   limit?: number;
@@ -963,4 +1135,8 @@ export type ExportAuditParams = {
 
 export type GetRecentActivityParams = {
   limit?: number;
+};
+
+export type ExtractOcrDocumentBody = {
+  file: Blob;
 };

@@ -1961,3 +1961,370 @@ export const GetVendorStatsResponse = zod.object({
   pendingApproval: zod.number(),
   approvedThisMonth: zod.number(),
 });
+
+/**
+ * @summary Extract text and fields from uploaded document
+ */
+export const ExtractOcrDocumentBody = zod.object({
+  file: zod.unknown(),
+});
+
+export const ExtractOcrDocumentResponse = zod.object({
+  rawText: zod.string(),
+  extractedFields: zod.record(zod.string(), zod.unknown()),
+  pageCount: zod.number(),
+  fileName: zod.string(),
+});
+
+/**
+ * @summary List escalation matrices
+ */
+export const ListEscalationMatricesResponseItem = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  description: zod.string().nullish(),
+  isActive: zod.boolean(),
+  levels: zod.array(
+    zod.object({
+      id: zod.number(),
+      matrixId: zod.number(),
+      levelNumber: zod.number(),
+      thresholdHours: zod.number(),
+      label: zod.string(),
+      assigneeUserIds: zod.array(zod.number()),
+      notifyUserIds: zod.array(zod.number()),
+      actionType: zod.string(),
+    }),
+  ),
+  createdBy: zod.number().nullish(),
+  createdAt: zod.coerce.date(),
+});
+export const ListEscalationMatricesResponse = zod.array(
+  ListEscalationMatricesResponseItem,
+);
+
+/**
+ * @summary Create escalation matrix
+ */
+export const CreateEscalationMatrixBody = zod.object({
+  name: zod.string(),
+  description: zod.string().nullish(),
+  levels: zod
+    .array(
+      zod.object({
+        levelNumber: zod.number(),
+        thresholdHours: zod.number(),
+        label: zod.string(),
+        assigneeUserIds: zod.array(zod.number()).optional(),
+        notifyUserIds: zod.array(zod.number()).optional(),
+        actionType: zod.string().optional(),
+      }),
+    )
+    .optional(),
+});
+
+/**
+ * @summary Get escalation matrix
+ */
+export const GetEscalationMatrixParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetEscalationMatrixResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  description: zod.string().nullish(),
+  isActive: zod.boolean(),
+  levels: zod.array(
+    zod.object({
+      id: zod.number(),
+      matrixId: zod.number(),
+      levelNumber: zod.number(),
+      thresholdHours: zod.number(),
+      label: zod.string(),
+      assigneeUserIds: zod.array(zod.number()),
+      notifyUserIds: zod.array(zod.number()),
+      actionType: zod.string(),
+    }),
+  ),
+  createdBy: zod.number().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Update escalation matrix
+ */
+export const UpdateEscalationMatrixParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateEscalationMatrixBody = zod.object({
+  name: zod.string().nullish(),
+  description: zod.string().nullish(),
+  isActive: zod.boolean().nullish(),
+});
+
+export const UpdateEscalationMatrixResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  description: zod.string().nullish(),
+  isActive: zod.boolean(),
+  levels: zod.array(
+    zod.object({
+      id: zod.number(),
+      matrixId: zod.number(),
+      levelNumber: zod.number(),
+      thresholdHours: zod.number(),
+      label: zod.string(),
+      assigneeUserIds: zod.array(zod.number()),
+      notifyUserIds: zod.array(zod.number()),
+      actionType: zod.string(),
+    }),
+  ),
+  createdBy: zod.number().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Delete escalation matrix
+ */
+export const DeleteEscalationMatrixParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Get overdue tasks with triggered escalation levels
+ */
+export const GetOverdueTasksResponseItem = zod.object({
+  taskId: zod.number(),
+  taskRef: zod.string(),
+  title: zod.string(),
+  status: zod.string(),
+  dueDate: zod.coerce.date(),
+  hoursOverdue: zod.number(),
+  triggeredLevels: zod.array(
+    zod.object({
+      matrixName: zod.string(),
+      levelNumber: zod.number(),
+      label: zod.string(),
+      thresholdHours: zod.number(),
+      actionType: zod.string(),
+      assigneeUserIds: zod.array(zod.number()),
+      notifyUserIds: zod.array(zod.number()),
+    }),
+  ),
+});
+export const GetOverdueTasksResponse = zod.array(GetOverdueTasksResponseItem);
+
+/**
+ * @summary List assignment rules
+ */
+export const ListAssignmentRulesResponseItem = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  ruleType: zod.string(),
+  conditions: zod.record(zod.string(), zod.unknown()),
+  userPool: zod.array(zod.number()),
+  priority: zod.number(),
+  isActive: zod.boolean(),
+  createdBy: zod.number().nullish(),
+  createdAt: zod.coerce.date(),
+});
+export const ListAssignmentRulesResponse = zod.array(
+  ListAssignmentRulesResponseItem,
+);
+
+/**
+ * @summary Create assignment rule
+ */
+export const CreateAssignmentRuleBody = zod.object({
+  name: zod.string(),
+  ruleType: zod.string(),
+  conditions: zod.record(zod.string(), zod.unknown()).optional(),
+  userPool: zod.array(zod.number()),
+  priority: zod.number().optional(),
+});
+
+/**
+ * @summary Test assignment rules and get best matching user
+ */
+export const ApplyAssignmentRulesBody = zod.object({
+  priority: zod.string().nullish(),
+  departmentId: zod.number().nullish(),
+  skills: zod.array(zod.string()).optional(),
+});
+
+export const ApplyAssignmentRulesResponse = zod.object({
+  assignedUserId: zod.number().nullish(),
+  assignedUserName: zod.string().nullish(),
+  reason: zod.string(),
+  ruleId: zod.number().nullish(),
+  ruleName: zod.string().nullish(),
+});
+
+/**
+ * @summary Update assignment rule
+ */
+export const UpdateAssignmentRuleParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateAssignmentRuleBody = zod.object({
+  name: zod.string().nullish(),
+  ruleType: zod.string().nullish(),
+  conditions: zod.record(zod.string(), zod.unknown()).nullish(),
+  userPool: zod.array(zod.number()).nullish(),
+  priority: zod.number().nullish(),
+  isActive: zod.boolean().nullish(),
+});
+
+export const UpdateAssignmentRuleResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  ruleType: zod.string(),
+  conditions: zod.record(zod.string(), zod.unknown()),
+  userPool: zod.array(zod.number()),
+  priority: zod.number(),
+  isActive: zod.boolean(),
+  createdBy: zod.number().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Delete assignment rule
+ */
+export const DeleteAssignmentRuleParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary List workflow templates
+ */
+export const ListWorkflowTemplatesResponseItem = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  description: zod.string().nullish(),
+  isActive: zod.boolean(),
+  steps: zod.array(
+    zod.object({
+      id: zod.number(),
+      templateId: zod.number(),
+      title: zod.string(),
+      description: zod.string().nullish(),
+      stepOrder: zod.number(),
+      dependsOn: zod.array(zod.number()),
+      assignedRole: zod.string().nullish(),
+      dueOffsetDays: zod.number(),
+    }),
+  ),
+  createdBy: zod.number().nullish(),
+  createdAt: zod.coerce.date(),
+});
+export const ListWorkflowTemplatesResponse = zod.array(
+  ListWorkflowTemplatesResponseItem,
+);
+
+/**
+ * @summary Create workflow template
+ */
+export const CreateWorkflowTemplateBody = zod.object({
+  name: zod.string(),
+  description: zod.string().nullish(),
+  steps: zod
+    .array(
+      zod.object({
+        title: zod.string(),
+        description: zod.string().nullish(),
+        stepOrder: zod.number(),
+        dependsOn: zod.array(zod.number()).optional(),
+        assignedRole: zod.string().nullish(),
+        dueOffsetDays: zod.number().optional(),
+      }),
+    )
+    .optional(),
+});
+
+/**
+ * @summary Get workflow template
+ */
+export const GetWorkflowTemplateParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetWorkflowTemplateResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  description: zod.string().nullish(),
+  isActive: zod.boolean(),
+  steps: zod.array(
+    zod.object({
+      id: zod.number(),
+      templateId: zod.number(),
+      title: zod.string(),
+      description: zod.string().nullish(),
+      stepOrder: zod.number(),
+      dependsOn: zod.array(zod.number()),
+      assignedRole: zod.string().nullish(),
+      dueOffsetDays: zod.number(),
+    }),
+  ),
+  createdBy: zod.number().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Update workflow template
+ */
+export const UpdateWorkflowTemplateParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateWorkflowTemplateBody = zod.object({
+  name: zod.string().nullish(),
+  description: zod.string().nullish(),
+  isActive: zod.boolean().nullish(),
+});
+
+export const UpdateWorkflowTemplateResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  description: zod.string().nullish(),
+  isActive: zod.boolean(),
+  steps: zod.array(
+    zod.object({
+      id: zod.number(),
+      templateId: zod.number(),
+      title: zod.string(),
+      description: zod.string().nullish(),
+      stepOrder: zod.number(),
+      dependsOn: zod.array(zod.number()),
+      assignedRole: zod.string().nullish(),
+      dueOffsetDays: zod.number(),
+    }),
+  ),
+  createdBy: zod.number().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Delete workflow template
+ */
+export const DeleteWorkflowTemplateParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Apply template to a task (generate subtasks)
+ */
+export const ApplyWorkflowTemplateParams = zod.object({
+  id: zod.coerce.number(),
+  task_id: zod.coerce.number(),
+});
+
+export const ApplyWorkflowTemplateResponse = zod.object({
+  templateId: zod.number(),
+  templateName: zod.string(),
+  parentTaskId: zod.number(),
+  subtasksCreated: zod.number(),
+  subtaskIds: zod.array(zod.number()),
+});

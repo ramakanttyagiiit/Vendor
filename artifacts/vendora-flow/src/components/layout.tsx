@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import {
   LayoutDashboard, Building2, ClipboardList, FileText,
   Users, Bell, Shield, Settings, LogOut, Menu, X,
-  UserCog, BarChart3
+  UserCog, BarChart3, AlertTriangle, GitBranch, Zap
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
@@ -18,6 +18,9 @@ const NAV_ITEMS = [
   { href: "/users", icon: UserCog, label: "User Mgmt" },
   { href: "/departments", icon: Users, label: "Departments" },
   { href: "/reports", icon: BarChart3, label: "Reports" },
+  { href: "/escalation", icon: AlertTriangle, label: "Escalation" },
+  { href: "/assignment-rules", icon: Zap, label: "Auto-Assign" },
+  { href: "/workflow-templates", icon: GitBranch, label: "Workflows" },
   { href: "/notifications", icon: Bell, label: "Notifications", badge: true },
   { href: "/audit", icon: Shield, label: "Audit Logs" },
   { href: "/settings", icon: Settings, label: "Settings" },
