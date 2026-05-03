@@ -196,6 +196,14 @@ _scheduler = None
 async def lifespan(app: FastAPI):
     global _scheduler
     Base.metadata.create_all(bind=engine)
+    # Safe column migrations for existing databases
+    try:
+        from sqlalchemy import text
+        with engine.connect() as conn:
+            conn.execute(text("ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS cms_data JSONB"))
+            conn.commit()
+    except Exception as e:
+        logger.warning(f"Column migration skipped: {e}")
     seed_initial_data()
     _scheduler = start_scheduler()
     yield

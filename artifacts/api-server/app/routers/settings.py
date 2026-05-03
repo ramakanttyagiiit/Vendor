@@ -174,6 +174,41 @@ def delete_sla_config(
     db.commit()
 
 
+@router.get("/cms/{page}")
+def get_cms_content(
+    page: str,
+    current_user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    s = db.query(models.AppSettings).first()
+    if not s or not s.cms_data:
+        return {"sections": [], "customSections": []}
+    data = s.cms_data or {}
+    return data.get(page, {"sections": [], "customSections": []})
+
+
+@router.put("/cms/{page}")
+def set_cms_content(
+    page: str,
+    body: dict,
+    current_user: models.User = Depends(require_roles("super_admin")),
+    db: Session = Depends(get_db),
+):
+    s = db.query(models.AppSettings).first()
+    if not s:
+        s = models.AppSettings()
+        db.add(s)
+        db.flush()
+    current = dict(s.cms_data or {})
+    current[page] = body
+    s.cms_data = current
+    create_audit_log(db, "settings", s.id, "cms_updated", current_user.id,
+                     description=f"CMS content updated for page '{page}'")
+    db.commit()
+    db.refresh(s)
+    return (s.cms_data or {}).get(page, {})
+
+
 @router.post("/messaging/test")
 def test_messaging(
     body: dict,

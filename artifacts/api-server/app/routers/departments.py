@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from typing import List
 from .. import models, schemas
 from ..auth import get_current_user, require_roles
 from ..database import get_db
@@ -68,6 +69,55 @@ def _get_or_404(db: Session, id: int) -> models.Department:
     if not d:
         raise HTTPException(status_code=404, detail="Department not found")
     return d
+
+
+@router.get("/{id}/members")
+def list_department_members(
+    id: int,
+    current_user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _get_or_404(db, id)
+    users = db.query(models.User).filter(models.User.department_id == id).order_by(models.User.name).all()
+    return [{"id": u.id, "name": u.name, "email": u.email, "role": u.role, "status": u.status} for u in users]
+
+
+@router.post("/{id}/members", status_code=201)
+def add_department_member(
+    id: int,
+    body: dict,
+    current_user: models.User = Depends(require_roles("super_admin")),
+    db: Session = Depends(get_db),
+):
+    dept = _get_or_404(db, id)
+    user_id = body.get("userId")
+    if not user_id:
+        raise HTTPException(status_code=400, detail="userId is required")
+    user = db.query(models.User).filter(models.User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    user.department_id = id
+    create_audit_log(db, "department", id, "member_added", current_user.id,
+                     description=f"User '{user.name}' added to department '{dept.name}'")
+    db.commit()
+    return {"id": user.id, "name": user.name, "email": user.email, "role": user.role, "status": user.status}
+
+
+@router.delete("/{id}/members/{user_id}", status_code=204)
+def remove_department_member(
+    id: int,
+    user_id: int,
+    current_user: models.User = Depends(require_roles("super_admin")),
+    db: Session = Depends(get_db),
+):
+    dept = _get_or_404(db, id)
+    user = db.query(models.User).filter(models.User.id == user_id, models.User.department_id == id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found in this department")
+    user.department_id = None
+    create_audit_log(db, "department", id, "member_removed", current_user.id,
+                     description=f"User '{user.name}' removed from department '{dept.name}'")
+    db.commit()
 
 
 def _to_out(d: models.Department, db: Session) -> schemas.DepartmentOut:

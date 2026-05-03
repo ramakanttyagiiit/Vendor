@@ -12,16 +12,33 @@ ALL_PERMISSION_KEYS = [
     "dashboard", "vendors", "tasks", "forms",
     "users", "reports", "departments", "audit",
     "notifications", "settings",
+    "analytics", "escalation", "assignment_rules", "workflow_templates",
+    "saved_views", "vendor_portal", "developer",
 ]
 
 DEFAULT_ROLE_PERMISSIONS = {
     "super_admin": ALL_PERMISSION_KEYS,
-    "ops_team": ["dashboard", "vendors", "tasks", "forms", "notifications"],
-    "legal": ["dashboard", "tasks", "forms", "notifications"],
-    "finance": ["dashboard", "vendors", "reports", "notifications"],
-    "security": ["dashboard", "audit", "notifications"],
-    "it": ["dashboard", "settings", "notifications"],
-    "viewer": ["dashboard"],
+    "ops_team": [
+        "dashboard", "vendors", "tasks", "forms", "notifications",
+        "analytics", "saved_views", "vendor_portal", "workflow_templates",
+    ],
+    "legal": [
+        "dashboard", "tasks", "forms", "notifications",
+        "analytics", "saved_views",
+    ],
+    "finance": [
+        "dashboard", "vendors", "reports", "notifications",
+        "analytics", "saved_views",
+    ],
+    "security": [
+        "dashboard", "audit", "notifications",
+        "analytics", "escalation",
+    ],
+    "it": [
+        "dashboard", "settings", "notifications",
+        "developer", "assignment_rules", "workflow_templates",
+    ],
+    "viewer": ["dashboard", "analytics"],
 }
 
 

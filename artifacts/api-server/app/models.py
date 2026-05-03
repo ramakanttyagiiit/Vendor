@@ -172,6 +172,7 @@ class AppSettings(Base):
     # Messaging integrations
     slack_webhook_url = Column(String, nullable=True)
     ms_teams_webhook_url = Column(String, nullable=True)
+    cms_data = Column(JSON, nullable=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 

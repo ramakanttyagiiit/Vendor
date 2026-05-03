@@ -1,11 +1,29 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Layout, PageHeader } from "@/components/layout";
 import {
   Server, Database, Code2, Key, GitBranch, Zap, Package,
   Terminal, Shield, Clock, BookOpen, ChevronRight, ChevronDown,
-  Search, AlertTriangle, Globe, Layers,
+  Search, AlertTriangle, Globe, Layers, Pencil, EyeOff, Eye,
+  Plus, Save, X, Loader2, CheckCircle2, Star, Send, RotateCcw,
 } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useAuthStore } from "@/lib/auth";
 import { cn } from "@/lib/utils";
+
+const BASE_URL = (import.meta.env.BASE_URL ?? "").replace(/\/$/, "");
+
+async function apiFetch(path: string, opts?: RequestInit) {
+  const token = localStorage.getItem("vendora_access");
+  const res = await fetch(`${BASE_URL}/api${path}`, {
+    ...opts,
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...(opts?.headers ?? {}) },
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
 
 /* ── helpers ─────────────────────────────────────────────────────────────── */
 function Badge({ color, children }: { color: string; children: React.ReactNode }) {
@@ -135,7 +153,32 @@ const SECTIONS = [
   { id: "auth",         icon: Shield,     label: "Auth Flow"         },
   { id: "scheduler",    icon: Clock,      label: "Background Jobs"   },
   { id: "workflow",     icon: GitBranch,  label: "Dev Workflow"      },
+  { id: "api_explorer", icon: Zap,        label: "API Explorer"      },
 ];
+
+/* ── API EXPLORER DATA ────────────────────────────────────────────────────── */
+const EXPLORER_ENDPOINTS = [
+  { group: "Health",   method: "GET",   path: "/api/healthz",                     name: "Health check",              body: false },
+  { group: "Auth",     method: "POST",  path: "/api/auth/login",                  name: "Login",                     body: true,  bodyTemplate: '{\n  "email": "admin@vendoraflow.com",\n  "password": "Admin@123"\n}' },
+  { group: "Auth",     method: "GET",   path: "/api/auth/me",                     name: "Current user (me)",         body: false },
+  { group: "Auth",     method: "POST",  path: "/api/auth/logout",                 name: "Logout",                    body: false },
+  { group: "Vendors",  method: "GET",   path: "/api/vendors?page=1&limit=10",     name: "List vendors",              body: false },
+  { group: "Vendors",  method: "POST",  path: "/api/vendors",                     name: "Create vendor",             body: true,  bodyTemplate: '{\n  "companyName": "Test Corp",\n  "contactPerson": "John",\n  "email": "test@corp.com",\n  "phone": "9999999999",\n  "category": "new"\n}' },
+  { group: "Tasks",    method: "GET",   path: "/api/tasks?page=1&limit=10",       name: "List tasks",                body: false },
+  { group: "Tasks",    method: "POST",  path: "/api/tasks",                       name: "Create task",               body: true,  bodyTemplate: '{\n  "title": "New Task",\n  "priority": "medium",\n  "status": "draft"\n}' },
+  { group: "Users",    method: "GET",   path: "/api/users?page=1&limit=20",       name: "List users",                body: false },
+  { group: "Departments", method: "GET", path: "/api/departments",               name: "List departments",          body: false },
+  { group: "Analytics", method: "GET", path: "/api/analytics/summary",           name: "Analytics summary",         body: false },
+  { group: "Dashboard", method: "GET", path: "/api/dashboard/summary",           name: "Dashboard summary",         body: false },
+  { group: "Dashboard", method: "GET", path: "/api/dashboard/onboarding-progress", name: "Onboarding pipeline",    body: false },
+  { group: "Settings", method: "GET",  path: "/api/settings",                    name: "App settings",              body: false },
+  { group: "Settings", method: "GET",  path: "/api/settings/sla",                name: "SLA configs",               body: false },
+  { group: "Roles",    method: "GET",  path: "/api/roles",                       name: "List roles",                body: false },
+  { group: "Roles",    method: "GET",  path: "/api/roles/permissions/keys",      name: "Permission keys",           body: false },
+  { group: "Notifications", method: "GET", path: "/api/notifications?limit=10", name: "List notifications",        body: false },
+  { group: "Reports",  method: "GET",  path: "/api/reports/vendors",             name: "Vendor CSV export URL",     body: false },
+  { group: "Audit",    method: "GET",  path: "/api/audit?limit=10",              name: "Audit logs",                body: false },
+] as const;
 
 /* ── SCHEMA DATA ──────────────────────────────────────────────────────────── */
 const TABLES = [
@@ -457,20 +500,269 @@ const PAGES = [
   { path: "/vendor-portal/:token",desc: "Public self-service portal — no login required" },
 ];
 
+/* ── API EXPLORER COMPONENT ──────────────────────────────────────────────── */
+const METHOD_COLORS: Record<string, string> = {
+  GET:    "bg-blue-500/15 text-blue-400 border-blue-500/30",
+  POST:   "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+  PUT:    "bg-amber-500/15 text-amber-400 border-amber-500/30",
+  PATCH:  "bg-orange-500/15 text-orange-400 border-orange-500/30",
+  DELETE: "bg-rose-500/15 text-rose-400 border-rose-500/30",
+};
+
+function ApiExplorer() {
+  const [selected, setSelected] = useState(0);
+  const [pathOverride, setPathOverride] = useState("");
+  const [body, setBody] = useState("");
+  const [response, setResponse] = useState<{ status: number; data: string; ms: number } | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [filter, setFilter] = useState("");
+
+  const endpoint = EXPLORER_ENDPOINTS[selected];
+
+  useEffect(() => {
+    setPathOverride(endpoint.path);
+    setBody(("bodyTemplate" in endpoint ? endpoint.bodyTemplate : "") as string ?? "");
+    setResponse(null);
+  }, [selected]);
+
+  const groups = [...new Set(EXPLORER_ENDPOINTS.map(e => e.group))];
+
+  const filtered = filter.trim()
+    ? EXPLORER_ENDPOINTS.filter(e =>
+        e.name.toLowerCase().includes(filter.toLowerCase()) ||
+        e.path.toLowerCase().includes(filter.toLowerCase()) ||
+        e.group.toLowerCase().includes(filter.toLowerCase())
+      )
+    : EXPLORER_ENDPOINTS;
+
+  const sendRequest = async () => {
+    setLoading(true);
+    const token = localStorage.getItem("vendora_access");
+    const t0 = performance.now();
+    try {
+      const opts: RequestInit = {
+        method: endpoint.method,
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      };
+      if (endpoint.body && body.trim()) opts.body = body;
+      const res = await fetch(`${BASE_URL}${pathOverride}`, opts);
+      const ms = Math.round(performance.now() - t0);
+      let text = await res.text();
+      try { text = JSON.stringify(JSON.parse(text), null, 2); } catch { /* not JSON */ }
+      setResponse({ status: res.status, data: text, ms });
+    } catch (e: any) {
+      setResponse({ status: 0, data: e?.message ?? "Network error", ms: Math.round(performance.now() - t0) });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const statusColor = (s: number) => {
+    if (s >= 200 && s < 300) return "text-emerald-400";
+    if (s >= 400) return "text-rose-400";
+    return "text-amber-400";
+  };
+
+  return (
+    <div className="flex gap-4 h-[calc(100vh-240px)] min-h-[500px]">
+      {/* Endpoint list */}
+      <div className="w-56 shrink-0 flex flex-col border border-border rounded-xl overflow-hidden">
+        <div className="p-2.5 border-b border-border">
+          <div className="flex items-center gap-1.5 bg-muted/30 border border-border rounded px-2 py-1">
+            <Search className="w-3 h-3 text-muted-foreground shrink-0" />
+            <input value={filter} onChange={e => setFilter(e.target.value)} placeholder="Filter endpoints..." className="text-[11px] bg-transparent outline-none flex-1 placeholder:text-muted-foreground" />
+          </div>
+        </div>
+        <div className="flex-1 overflow-y-auto py-1">
+          {(filter.trim() ? [""] : groups).map(group => (
+            <div key={group}>
+              {!filter.trim() && group && (
+                <p className="text-[10px] font-semibold text-muted-foreground/60 uppercase tracking-wider px-3 py-1.5">{group}</p>
+              )}
+              {(filter.trim() ? filtered : EXPLORER_ENDPOINTS.filter(e => e.group === group)).map(ep => {
+                const idx = EXPLORER_ENDPOINTS.indexOf(ep);
+                return (
+                  <button
+                    key={idx}
+                    onClick={() => setSelected(idx)}
+                    className={cn(
+                      "w-full flex items-center gap-2 px-3 py-1.5 text-left text-xs transition-colors",
+                      idx === selected ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground hover:bg-muted/20"
+                    )}
+                  >
+                    <span className={cn("text-[9px] font-bold border rounded px-1 py-0.5 shrink-0 font-mono", METHOD_COLORS[ep.method])}>
+                      {ep.method}
+                    </span>
+                    <span className="truncate">{ep.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Request + Response */}
+      <div className="flex-1 flex flex-col gap-3 min-w-0">
+        {/* Request */}
+        <div className="border border-border rounded-xl p-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <span className={cn("text-[10px] font-bold border rounded px-1.5 py-1 font-mono shrink-0", METHOD_COLORS[endpoint.method])}>
+              {endpoint.method}
+            </span>
+            <Input
+              value={pathOverride}
+              onChange={e => setPathOverride(e.target.value)}
+              className="h-8 font-mono text-xs flex-1"
+            />
+            <Button size="sm" className="gap-1.5 h-8 shrink-0" onClick={sendRequest} disabled={loading}>
+              {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+              Send
+            </Button>
+          </div>
+          {endpoint.body && (
+            <div className="space-y-1">
+              <Label className="text-[10px] text-muted-foreground">Request Body (JSON)</Label>
+              <textarea
+                value={body}
+                onChange={e => setBody(e.target.value)}
+                rows={4}
+                className="w-full font-mono text-xs border border-border rounded-lg px-3 py-2 bg-background resize-y outline-none focus:ring-1 focus:ring-primary"
+                placeholder='{"key": "value"}'
+              />
+            </div>
+          )}
+          <p className="text-[10px] text-muted-foreground">
+            Auth header auto-filled from your current session token.
+          </p>
+        </div>
+
+        {/* Response */}
+        <div className="flex-1 border border-border rounded-xl overflow-hidden flex flex-col">
+          <div className="flex items-center gap-3 px-4 py-2 border-b border-border bg-muted/20 shrink-0">
+            <span className="text-xs font-medium text-muted-foreground">Response</span>
+            {response && (
+              <>
+                <span className={cn("text-xs font-bold font-mono", statusColor(response.status))}>
+                  {response.status || "ERR"}
+                </span>
+                <span className="text-[10px] text-muted-foreground">{response.ms}ms</span>
+                <button onClick={() => setResponse(null)} className="ml-auto text-muted-foreground hover:text-foreground">
+                  <RotateCcw className="w-3 h-3" />
+                </button>
+              </>
+            )}
+          </div>
+          <div className="flex-1 overflow-y-auto p-4">
+            {!response && !loading && (
+              <p className="text-xs text-muted-foreground/50 text-center pt-8">Hit Send to see the response here.</p>
+            )}
+            {loading && (
+              <div className="flex items-center justify-center pt-8 gap-2 text-muted-foreground">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span className="text-xs">Sending request…</span>
+              </div>
+            )}
+            {response && !loading && (
+              <pre className="font-mono text-xs text-foreground/85 whitespace-pre-wrap break-all leading-relaxed">{response.data}</pre>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ── COMPONENT ───────────────────────────────────────────────────────────── */
 export default function DeveloperPage() {
+  const { user } = useAuthStore();
+  const isAdmin = user?.role === "super_admin";
+
   const [activeSection, setActiveSection] = useState("overview");
   const [search, setSearch] = useState("");
 
-  const navItems = SECTIONS.filter(s =>
+  // CMS state
+  const [editMode, setEditMode] = useState(false);
+  const [hiddenIds, setHiddenIds] = useState<Set<string>>(new Set());
+  const [customSections, setCustomSections] = useState<{ id: string; title: string; body: string }[]>([]);
+  const [titleOverrides, setTitleOverrides] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const [saveOk, setSaveOk] = useState(false);
+
+  const [addOpen, setAddOpen] = useState(false);
+  const [newSec, setNewSec] = useState({ title: "", body: "" });
+  const [editCustom, setEditCustom] = useState<{ id: string; title: string; body: string } | null>(null);
+  const [editTarget, setEditTarget] = useState<{ id: string; title: string } | null>(null);
+
+  useEffect(() => {
+    apiFetch("/settings/cms/developer").then(d => {
+      if (d?.hiddenIds) setHiddenIds(new Set(d.hiddenIds));
+      if (d?.titleOverrides) setTitleOverrides(d.titleOverrides ?? {});
+      if (d?.customSections) setCustomSections(d.customSections ?? []);
+    }).catch(() => {});
+  }, []);
+
+  const saveCms = async () => {
+    setSaving(true);
+    try {
+      await apiFetch("/settings/cms/developer", {
+        method: "PUT",
+        body: JSON.stringify({ hiddenIds: [...hiddenIds], titleOverrides, customSections }),
+      });
+      setSaveOk(true);
+      setTimeout(() => setSaveOk(false), 2000);
+    } catch (e) { console.error(e); }
+    finally { setSaving(false); }
+  };
+
+  const toggleHidden = (id: string) => {
+    // Never allow hiding api_explorer
+    if (id === "api_explorer") return;
+    setHiddenIds(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  };
+
+  const handleAddSection = () => {
+    if (!newSec.title.trim()) return;
+    setCustomSections(s => [...s, { id: `custom_${Date.now()}`, title: newSec.title, body: newSec.body }]);
+    setNewSec({ title: "", body: "" });
+    setAddOpen(false);
+  };
+
+  const visibleBuiltin = editMode ? SECTIONS : SECTIONS.filter(s => !hiddenIds.has(s.id));
+  const visibleCustom = editMode ? customSections : customSections;
+
+  const navItems = [...visibleBuiltin, ...visibleCustom.map(c => ({ id: c.id, icon: Star, label: c.title }))].filter(s =>
     !search || s.label.toLowerCase().includes(search.toLowerCase())
   );
+
+  const currentCustom = customSections.find(c => c.id === activeSection);
 
   return (
     <Layout>
       <PageHeader
         title="Developer Guide"
         subtitle="Setup, architecture reference, database schema, and component catalogue"
+        action={
+          isAdmin ? (
+            <div className="flex items-center gap-2">
+              {editMode && (
+                <>
+                  <Button size="sm" variant="outline" className="gap-1.5 h-8 text-xs" onClick={() => setAddOpen(true)}>
+                    <Plus className="w-3 h-3" /> Add Section
+                  </Button>
+                  <Button size="sm" className="gap-1.5 h-8 text-xs" onClick={saveCms} disabled={saving}>
+                    {saving ? <Loader2 className="w-3 h-3 animate-spin" /> : saveOk ? <CheckCircle2 className="w-3 h-3 text-emerald-400" /> : <Save className="w-3 h-3" />}
+                    {saveOk ? "Saved!" : "Save Changes"}
+                  </Button>
+                </>
+              )}
+              <Button size="sm" variant={editMode ? "default" : "outline"} className="gap-1.5 h-8 text-xs" onClick={() => setEditMode(v => !v)}>
+                <Pencil className="w-3 h-3" />
+                {editMode ? "Exit Edit" : "Customise"}
+              </Button>
+            </div>
+          ) : undefined
+        }
       />
 
       <div className="flex h-[calc(100vh-120px)] overflow-hidden">
@@ -488,21 +780,41 @@ export default function DeveloperPage() {
             </div>
           </div>
           <div className="flex-1 overflow-y-auto py-2">
-            {navItems.map(s => (
-              <button
-                key={s.id}
-                onClick={() => { setActiveSection(s.id); setSearch(""); }}
-                className={cn(
-                  "w-full flex items-center gap-2.5 px-3 py-2 text-left text-xs border-l-2 transition-colors",
-                  activeSection === s.id
-                    ? "bg-primary/10 text-primary border-l-primary"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted/30 border-l-transparent"
-                )}
-              >
-                <s.icon className="w-3.5 h-3.5 shrink-0" />
-                <span className="font-medium">{s.label}</span>
-              </button>
-            ))}
+            {navItems.map(s => {
+              const isHidden = hiddenIds.has(s.id);
+              const isCustom = customSections.some(c => c.id === s.id);
+              return (
+                <div key={s.id} className="flex items-center group/nav">
+                  <button
+                    onClick={() => { setActiveSection(s.id); setSearch(""); }}
+                    className={cn(
+                      "flex-1 flex items-center gap-2.5 px-3 py-2 text-left text-xs border-l-2 transition-colors",
+                      activeSection === s.id
+                        ? "bg-primary/10 text-primary border-l-primary"
+                        : isHidden
+                          ? "text-muted-foreground/40 hover:bg-muted/20 border-l-transparent line-through"
+                          : "text-muted-foreground hover:text-foreground hover:bg-muted/30 border-l-transparent"
+                    )}
+                  >
+                    <s.icon className={cn("w-3.5 h-3.5 shrink-0", isCustom && "text-amber-400")} />
+                    <span className="font-medium truncate">{titleOverrides[s.id] ?? s.label}</span>
+                  </button>
+                  {editMode && !isCustom && s.id !== "api_explorer" && (
+                    <div className="flex shrink-0 pr-1 gap-0.5 opacity-0 group-hover/nav:opacity-100 transition-opacity">
+                      <button onClick={() => toggleHidden(s.id)} className="p-1 rounded hover:bg-muted text-muted-foreground" title={isHidden ? "Show" : "Hide"}>
+                        {isHidden ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                      </button>
+                    </div>
+                  )}
+                  {editMode && isCustom && (
+                    <div className="flex shrink-0 pr-1 gap-0.5 opacity-0 group-hover/nav:opacity-100 transition-opacity">
+                      <button onClick={() => setEditCustom({ id: s.id, title: s.label, body: customSections.find(c=>c.id===s.id)?.body ?? "" })} className="p-1 rounded hover:bg-muted text-muted-foreground"><Pencil className="w-3 h-3" /></button>
+                      <button onClick={() => setCustomSections(cs => cs.filter(c => c.id !== s.id))} className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-destructive"><X className="w-3 h-3" /></button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -1101,9 +1413,85 @@ curl -s localhost:8080/api/analytics/summary -H "Authorization: Bearer $TOKEN"
               </Section>
             )}
 
+            {/* ── API EXPLORER ── */}
+            {activeSection === "api_explorer" && (
+              <Section title="API Explorer">
+                <p className="text-xs text-muted-foreground mb-4">
+                  Send live requests to the VendoraFlow API directly from this page. Your current session token is injected automatically. Select an endpoint on the left, optionally edit the path or body, then click <strong>Send</strong>.
+                </p>
+                <ApiExplorer />
+              </Section>
+            )}
+
+            {/* ── CUSTOM SECTIONS ── */}
+            {currentCustom && (
+              <Section title={currentCustom.title}>
+                <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
+                  {currentCustom.body || "No content yet. Click Customise → edit this section to add content."}
+                </p>
+              </Section>
+            )}
+
           </div>
         </div>
       </div>
+
+      {/* Add custom section modal */}
+      <Dialog open={addOpen} onOpenChange={setAddOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><Plus className="w-4 h-4 text-primary" /> Add Custom Section</DialogTitle></DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Title *</Label>
+              <Input value={newSec.title} onChange={e => setNewSec(s => ({ ...s, title: e.target.value }))} placeholder="Section title" />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Content</Label>
+              <textarea
+                value={newSec.body}
+                onChange={e => setNewSec(s => ({ ...s, body: e.target.value }))}
+                rows={5}
+                placeholder="Section content..."
+                className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background resize-y outline-none focus:ring-1 focus:ring-primary"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddOpen(false)}>Cancel</Button>
+            <Button onClick={handleAddSection} disabled={!newSec.title.trim()}>Add Section</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit custom section modal */}
+      <Dialog open={!!editCustom} onOpenChange={() => setEditCustom(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><Pencil className="w-4 h-4 text-primary" /> Edit Section</DialogTitle></DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Title *</Label>
+              <Input value={editCustom?.title ?? ""} onChange={e => setEditCustom(c => c ? { ...c, title: e.target.value } : null)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Content</Label>
+              <textarea
+                value={editCustom?.body ?? ""}
+                onChange={e => setEditCustom(c => c ? { ...c, body: e.target.value } : null)}
+                rows={5}
+                className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background resize-y outline-none focus:ring-1 focus:ring-primary"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditCustom(null)}>Cancel</Button>
+            <Button onClick={() => {
+              if (!editCustom) return;
+              setCustomSections(cs => cs.map(c => c.id === editCustom.id ? { ...c, title: editCustom.title, body: editCustom.body } : c));
+              setEditCustom(null);
+            }}>Save Changes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Layout>
   );
 }

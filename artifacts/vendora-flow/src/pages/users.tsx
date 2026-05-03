@@ -67,7 +67,7 @@ export default function UsersPage() {
 
   const users = data?.data ?? [];
   const meta = data?.meta;
-  const deptList = (depts as any)?.data ?? [];
+  const deptList = Array.isArray(depts) ? (depts as any[]) : [];
 
   // Load dynamic roles from API
   useEffect(() => {

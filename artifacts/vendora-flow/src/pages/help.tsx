@@ -1,12 +1,30 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Layout, PageHeader } from "@/components/layout";
 import {
   BookOpen, Building2, ClipboardList, FileText, Users, BarChart3,
   Bell, Shield, Settings, AlertTriangle, Zap, GitBranch, LineChart,
   Globe, FileWarning, Key, Webhook, Send, Star, Mail,
-  ChevronRight, ChevronDown, Search,
+  ChevronRight, ChevronDown, Search, Pencil, EyeOff, Eye,
+  Plus, Save, X, Loader2, CheckCircle2,
 } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useAuthStore } from "@/lib/auth";
 import { cn } from "@/lib/utils";
+
+const BASE = (import.meta.env.BASE_URL ?? "").replace(/\/$/, "");
+
+async function apiFetch(path: string, opts?: RequestInit) {
+  const token = localStorage.getItem("vendora_access");
+  const res = await fetch(`${BASE}/api${path}`, {
+    ...opts,
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...(opts?.headers ?? {}) },
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
 
 const SECTIONS = [
   {
@@ -510,33 +528,142 @@ const SECTIONS = [
 ];
 
 export default function HelpPage() {
+  const { user } = useAuthStore();
+  const isAdmin = user?.role === "super_admin";
+
   const [activeSection, setActiveSection] = useState("overview");
   const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>({});
   const [search, setSearch] = useState("");
+
+  // CMS state
+  const [editMode, setEditMode] = useState(false);
+  const [hiddenIds, setHiddenIds] = useState<Set<string>>(new Set());
+  const [customSections, setCustomSections] = useState<{ id: string; title: string; body: string; hidden?: boolean }[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [saveOk, setSaveOk] = useState(false);
+
+  // Edit section title
+  const [editTarget, setEditTarget] = useState<{ id: string; title: string } | null>(null);
+  const [titleOverrides, setTitleOverrides] = useState<Record<string, string>>({});
+
+  // Add custom section
+  const [addOpen, setAddOpen] = useState(false);
+  const [newSection, setNewSection] = useState({ title: "", body: "" });
+
+  // Edit custom section
+  const [editCustom, setEditCustom] = useState<{ id: string; title: string; body: string } | null>(null);
+
+  // Load CMS from backend
+  useEffect(() => {
+    apiFetch("/settings/cms/help").then(d => {
+      if (d?.hiddenIds) setHiddenIds(new Set(d.hiddenIds));
+      if (d?.titleOverrides) setTitleOverrides(d.titleOverrides ?? {});
+      if (d?.customSections) setCustomSections(d.customSections ?? []);
+    }).catch(() => {});
+  }, []);
+
+  const saveCms = async () => {
+    setSaving(true);
+    try {
+      await apiFetch("/settings/cms/help", {
+        method: "PUT",
+        body: JSON.stringify({ hiddenIds: [...hiddenIds], titleOverrides, customSections }),
+      });
+      setSaveOk(true);
+      setTimeout(() => setSaveOk(false), 2000);
+    } catch (e) { console.error(e); }
+    finally { setSaving(false); }
+  };
+
+  const toggleHidden = (id: string) => {
+    setHiddenIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const handleAddSection = () => {
+    if (!newSection.title.trim()) return;
+    const id = `custom_${Date.now()}`;
+    setCustomSections(s => [...s, { id, title: newSection.title, body: newSection.body }]);
+    setNewSection({ title: "", body: "" });
+    setAddOpen(false);
+  };
+
+  const deleteCustomSection = (id: string) => {
+    setCustomSections(s => s.filter(c => c.id !== id));
+  };
+
+  const saveCustomEdit = () => {
+    if (!editCustom) return;
+    setCustomSections(s => s.map(c => c.id === editCustom.id ? { ...c, title: editCustom.title, body: editCustom.body } : c));
+    setEditCustom(null);
+  };
+
+  const saveTitleEdit = () => {
+    if (!editTarget) return;
+    setTitleOverrides(t => ({ ...t, [editTarget.id]: editTarget.title }));
+    setEditTarget(null);
+  };
 
   const toggleItem = (key: string) => {
     setExpandedItems(e => ({ ...e, [key]: !e[key] }));
   };
 
+  // Build visible section list for sidebar / content
+  const visibleBuiltin = editMode ? SECTIONS : SECTIONS.filter(s => !hiddenIds.has(s.id));
+  const visibleCustom = editMode
+    ? customSections
+    : customSections.filter(c => !c.hidden);
+
   const filtered = search.trim()
-    ? SECTIONS.map(s => ({
+    ? visibleBuiltin.map(s => ({
         ...s,
+        title: titleOverrides[s.id] ?? s.title,
         content: s.content.filter(
-          c =>
-            c.heading.toLowerCase().includes(search.toLowerCase()) ||
-            (c.body ?? "").toLowerCase().includes(search.toLowerCase()) ||
-            (c.steps ?? []).some(st => st.toLowerCase().includes(search.toLowerCase()))
+          c => c.heading.toLowerCase().includes(search.toLowerCase()) ||
+               (c.body ?? "").toLowerCase().includes(search.toLowerCase()) ||
+               (c.steps ?? []).some(st => st.toLowerCase().includes(search.toLowerCase()))
         ),
       })).filter(s => s.content.length > 0 || s.title.toLowerCase().includes(search.toLowerCase()))
-    : SECTIONS;
+    : visibleBuiltin.map(s => ({ ...s, title: titleOverrides[s.id] ?? s.title }));
 
+  const isCustomActive = customSections.some(c => c.id === activeSection);
   const current = filtered.find(s => s.id === activeSection) ?? filtered[0];
+  const currentCustom = isCustomActive ? customSections.find(c => c.id === activeSection) : null;
 
   return (
     <Layout>
       <PageHeader
         title="User Manual"
         subtitle="Step-by-step guides for every feature in VendoraFlow"
+        action={
+          isAdmin ? (
+            <div className="flex items-center gap-2">
+              {editMode && (
+                <>
+                  <Button size="sm" variant="outline" className="gap-1.5 h-8 text-xs" onClick={() => setAddOpen(true)}>
+                    <Plus className="w-3 h-3" /> Add Section
+                  </Button>
+                  <Button size="sm" className="gap-1.5 h-8 text-xs" onClick={saveCms} disabled={saving}>
+                    {saving ? <Loader2 className="w-3 h-3 animate-spin" /> : saveOk ? <CheckCircle2 className="w-3 h-3 text-emerald-400" /> : <Save className="w-3 h-3" />}
+                    {saveOk ? "Saved!" : "Save Changes"}
+                  </Button>
+                </>
+              )}
+              <Button
+                size="sm"
+                variant={editMode ? "default" : "outline"}
+                className="gap-1.5 h-8 text-xs"
+                onClick={() => setEditMode(v => !v)}
+              >
+                <Pencil className="w-3 h-3" />
+                {editMode ? "Exit Edit" : "Edit Manual"}
+              </Button>
+            </div>
+          ) : undefined
+        }
       />
 
       <div className="flex h-[calc(100vh-120px)] overflow-hidden">
@@ -554,27 +681,86 @@ export default function HelpPage() {
             </div>
           </div>
           <div className="flex-1 overflow-y-auto py-2">
-            {filtered.map(s => (
-              <button
-                key={s.id}
-                onClick={() => { setActiveSection(s.id); setSearch(""); }}
-                className={cn(
-                  "w-full flex items-center gap-2.5 px-3 py-2 text-left text-xs transition-colors rounded-none",
-                  activeSection === s.id
-                    ? "bg-primary/10 text-primary border-l-2 border-l-primary"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted/30 border-l-2 border-l-transparent"
+            {/* Built-in sections */}
+            {filtered.map(s => {
+              const isHidden = hiddenIds.has(s.id);
+              return (
+                <div key={s.id} className="flex items-center group/nav">
+                  <button
+                    onClick={() => { setActiveSection(s.id); setSearch(""); }}
+                    className={cn(
+                      "flex-1 flex items-center gap-2.5 px-3 py-2 text-left text-xs transition-colors",
+                      activeSection === s.id
+                        ? "bg-primary/10 text-primary border-l-2 border-l-primary"
+                        : isHidden
+                          ? "text-muted-foreground/40 hover:text-muted-foreground hover:bg-muted/20 border-l-2 border-l-transparent line-through"
+                          : "text-muted-foreground hover:text-foreground hover:bg-muted/30 border-l-2 border-l-transparent"
+                    )}
+                  >
+                    <s.icon className="w-3.5 h-3.5 shrink-0" />
+                    <span className="font-medium truncate">{s.title}</span>
+                  </button>
+                  {editMode && (
+                    <div className="flex shrink-0 pr-1 gap-0.5 opacity-0 group-hover/nav:opacity-100 transition-opacity">
+                      <button onClick={() => toggleHidden(s.id)} className="p-1 rounded hover:bg-muted text-muted-foreground" title={isHidden ? "Show" : "Hide"}>
+                        {isHidden ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                      </button>
+                      <button onClick={() => setEditTarget({ id: s.id, title: titleOverrides[s.id] ?? s.title })} className="p-1 rounded hover:bg-muted text-muted-foreground" title="Edit title">
+                        <Pencil className="w-3 h-3" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            {/* Custom sections */}
+            {visibleCustom.map(c => (
+              <div key={c.id} className="flex items-center group/nav">
+                <button
+                  onClick={() => { setActiveSection(c.id); setSearch(""); }}
+                  className={cn(
+                    "flex-1 flex items-center gap-2.5 px-3 py-2 text-left text-xs transition-colors",
+                    activeSection === c.id
+                      ? "bg-primary/10 text-primary border-l-2 border-l-primary"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted/30 border-l-2 border-l-transparent"
+                  )}
+                >
+                  <Star className="w-3.5 h-3.5 shrink-0 text-amber-400" />
+                  <span className="font-medium truncate">{c.title}</span>
+                </button>
+                {editMode && (
+                  <div className="flex shrink-0 pr-1 gap-0.5 opacity-0 group-hover/nav:opacity-100 transition-opacity">
+                    <button onClick={() => setEditCustom({ id: c.id, title: c.title, body: c.body })} className="p-1 rounded hover:bg-muted text-muted-foreground"><Pencil className="w-3 h-3" /></button>
+                    <button onClick={() => deleteCustomSection(c.id)} className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-destructive"><X className="w-3 h-3" /></button>
+                  </div>
                 )}
-              >
-                <s.icon className="w-3.5 h-3.5 shrink-0" />
-                <span className="font-medium">{s.title}</span>
-              </button>
+              </div>
             ))}
           </div>
         </div>
 
         {/* Content pane */}
         <div className="flex-1 overflow-y-auto p-6">
-          {current && (
+          {/* Custom section content */}
+          {currentCustom && (
+            <div className="max-w-2xl space-y-4">
+              <div className="flex items-center gap-3 mb-6">
+                <div className="w-10 h-10 rounded-xl bg-amber-500/15 flex items-center justify-center">
+                  <Star className="w-5 h-5 text-amber-400" />
+                </div>
+                <div>
+                  <h1 className="text-lg font-bold">{currentCustom.title}</h1>
+                  <p className="text-xs text-muted-foreground">Custom section</p>
+                </div>
+              </div>
+              <div className="border border-border rounded-xl p-5">
+                <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">{currentCustom.body || "No content yet."}</p>
+              </div>
+            </div>
+          )}
+
+          {/* Built-in section content */}
+          {!currentCustom && current && (
             <div className="max-w-2xl space-y-4">
               <div className="flex items-center gap-3 mb-6">
                 <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center", current.bg)}>
@@ -596,24 +782,16 @@ export default function HelpPage() {
                       className="w-full flex items-center justify-between px-4 py-3 bg-muted/20 hover:bg-muted/30 transition-colors text-left"
                     >
                       <span className="text-sm font-semibold">{item.heading}</span>
-                      {open
-                        ? <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" />
-                        : <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
-                      }
+                      {open ? <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" /> : <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />}
                     </button>
                     {open && (
                       <div className="px-4 py-4 space-y-3">
-                        {item.body && (
-                          <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">{item.body}</p>
-                        )}
+                        {item.body && <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">{item.body}</p>}
                         {item.steps && (
                           <ol className="space-y-2">
                             {item.steps.map((step, i) => (
                               <li key={i} className="flex items-start gap-3">
-                                <span className={cn(
-                                  "shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold mt-0.5",
-                                  current.bg, current.color
-                                )}>
+                                <span className={cn("shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold mt-0.5", current.bg, current.color)}>
                                   {i + 1}
                                 </span>
                                 <span className="text-sm text-foreground/85 leading-relaxed">{step}</span>
@@ -630,6 +808,76 @@ export default function HelpPage() {
           )}
         </div>
       </div>
+
+      {/* Edit Section Title Modal */}
+      <Dialog open={!!editTarget} onOpenChange={() => setEditTarget(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>Edit Section Title</DialogTitle></DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Section Title</Label>
+              <Input value={editTarget?.title ?? ""} onChange={e => setEditTarget(t => t ? { ...t, title: e.target.value } : null)} placeholder="Section title..." />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditTarget(null)}>Cancel</Button>
+            <Button onClick={saveTitleEdit}>Save</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Custom Section Modal */}
+      <Dialog open={addOpen} onOpenChange={setAddOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><Plus className="w-4 h-4 text-primary" /> Add Custom Section</DialogTitle></DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Title *</Label>
+              <Input value={newSection.title} onChange={e => setNewSection(s => ({ ...s, title: e.target.value }))} placeholder="Section title" />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Content</Label>
+              <textarea
+                value={newSection.body}
+                onChange={e => setNewSection(s => ({ ...s, body: e.target.value }))}
+                placeholder="Write the section content here..."
+                rows={6}
+                className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background resize-y outline-none focus:ring-1 focus:ring-primary"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddOpen(false)}>Cancel</Button>
+            <Button onClick={handleAddSection} disabled={!newSection.title.trim()}>Add Section</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Custom Section Modal */}
+      <Dialog open={!!editCustom} onOpenChange={() => setEditCustom(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><Pencil className="w-4 h-4 text-primary" /> Edit Section</DialogTitle></DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Title *</Label>
+              <Input value={editCustom?.title ?? ""} onChange={e => setEditCustom(c => c ? { ...c, title: e.target.value } : null)} placeholder="Section title" />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Content</Label>
+              <textarea
+                value={editCustom?.body ?? ""}
+                onChange={e => setEditCustom(c => c ? { ...c, body: e.target.value } : null)}
+                rows={6}
+                className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background resize-y outline-none focus:ring-1 focus:ring-primary"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditCustom(null)}>Cancel</Button>
+            <Button onClick={saveCustomEdit}>Save Changes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Layout>
   );
 }
