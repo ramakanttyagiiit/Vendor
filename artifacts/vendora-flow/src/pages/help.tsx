@@ -103,6 +103,24 @@ const SECTIONS = [
         ],
       },
       {
+        heading: "Approval History",
+        steps: [
+          "Open a vendor detail page and click the Approval tab.",
+          "The Approval History section at the bottom of the tab shows every approval/rejection decision in chronological order.",
+          "Each history entry shows the approver's name, role, decision (Approved / Rejected), timestamp, and any notes added during the decision.",
+        ],
+      },
+      {
+        heading: "Document Vault",
+        steps: [
+          "Open a vendor detail page and go to the Documents tab.",
+          "Each document shows its type, uploader name, upload date, file size, status badge (Pending / Approved / Rejected), and expiry date.",
+          "Click the status badge to cycle it: Pending → Approved → Rejected → Pending.",
+          "Click the trash icon to permanently delete a document (super_admin and ops_team only).",
+          "Documents nearing expiry are flagged and trigger automated notifications.",
+        ],
+      },
+      {
         heading: "Bulk Actions",
         steps: [
           "Go to the Vendors list.",
@@ -117,6 +135,10 @@ const SECTIONS = [
           `Click "Save View", give it a name.`,
           "Saved views appear in a dropdown at the top of the list so you can re-apply them in one click.",
         ],
+      },
+      {
+        heading: "Pagination",
+        body: `The Vendors, Tasks, and Forms lists display 20 records per page. The pagination bar at the bottom shows the current page, total records, and smart ellipsis navigation (e.g. 1 2 3 ··· 47 ··· 100) for large datasets. Use the Previous/Next arrows or click any page number to navigate. The URL does not change — pagination is in-memory for instant response.`,
       },
     ],
   },
@@ -161,6 +183,16 @@ const SECTIONS = [
           "Scroll to the Comments section at the bottom.",
           "Type a comment and optionally attach a file.",
           "All comments are visible to everyone with access to the task and are included in the Audit Log.",
+          "Timestamps appear as relative time (e.g. '2 hours ago') and show the exact date on hover.",
+        ],
+      },
+      {
+        heading: "Deleting Comments",
+        steps: [
+          "Open a task detail page and scroll to the Comments section.",
+          "Hover over a comment you authored (or any comment if you are super_admin).",
+          "Click the trash icon that appears on the right of the comment.",
+          "The comment is permanently removed and the action is recorded in the Audit Log.",
         ],
       },
       {
@@ -294,6 +326,14 @@ const SECTIONS = [
       {
         heading: "In-App Notifications",
         body: `Notifications appear in the sidebar bell icon with an unread badge. Click a notification to mark it read. Notification types include: vendor approvals/rejections, task status changes, SLA breaches, document expiry alerts, and portal submissions.`,
+      },
+      {
+        heading: "Real-Time Notification Toasts",
+        body: `VendoraFlow polls for new notifications every 30 seconds in the background. When a new unread notification arrives — such as a vendor being approved or rejected, or a comment on your task — a toast pop-up appears in the bottom-right corner automatically. If multiple notifications arrive at once, a grouped toast shows the count and the first two titles. Toasts dismiss automatically after 5–6 seconds.`,
+      },
+      {
+        heading: "Notification Triggers",
+        body: `The following actions generate in-app notifications:\n• Vendor approved or rejected — all users with ops_team, legal, finance, or super_admin roles are notified.\n• Task comment added — the task's assignee is notified.\n• Document expiry — all users receive a notification per expiring document (from the daily scheduler or manual check).\n• Portal submission — the portal link creator receives a notification.\n• SLA breach — the task assignee and escalation targets are notified.`,
       },
       {
         heading: "Document Expiry Check",

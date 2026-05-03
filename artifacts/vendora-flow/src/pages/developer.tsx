@@ -175,7 +175,7 @@ const EXPLORER_ENDPOINTS = [
   { group: "Vendors",  method: "GET",   path: "/api/vendors?page=1&limit=10",     name: "List vendors",              body: false },
   { group: "Vendors",  method: "POST",  path: "/api/vendors",                     name: "Create vendor",             body: true,  bodyTemplate: '{\n  "companyName": "Test Corp",\n  "contactPerson": "John",\n  "email": "test@corp.com",\n  "phone": "9999999999",\n  "category": "new"\n}' },
   { group: "Tasks",    method: "GET",   path: "/api/tasks?page=1&limit=10",       name: "List tasks",                body: false },
-  { group: "Tasks",    method: "POST",  path: "/api/tasks",                       name: "Create task",               body: true,  bodyTemplate: '{\n  "title": "New Task",\n  "priority": "medium",\n  "status": "draft"\n}' },
+  { group: "Tasks",    method: "POST",  path: "/api/tasks",                       name: "Create task",               body: true,  bodyTemplate: '{\n  "title": "New Task",\n  "priority": "medium",\n  "status": "draft",\n  "vendorIds": []\n}' },
   { group: "Users",    method: "GET",   path: "/api/users?page=1&limit=20",       name: "List users",                body: false },
   { group: "Departments", method: "GET", path: "/api/departments",               name: "List departments",          body: false },
   { group: "Analytics", method: "GET", path: "/api/analytics/summary",           name: "Analytics summary",         body: false },
@@ -186,7 +186,7 @@ const EXPLORER_ENDPOINTS = [
   { group: "Roles",    method: "GET",  path: "/api/roles",                       name: "List roles",                body: false },
   { group: "Roles",    method: "GET",  path: "/api/roles/permissions/keys",      name: "Permission keys",           body: false },
   { group: "Notifications", method: "GET", path: "/api/notifications?limit=10", name: "List notifications",        body: false },
-  { group: "Reports",  method: "GET",  path: "/api/reports/vendors",             name: "Vendor CSV export URL",     body: false },
+  { group: "Reports",  method: "GET",  path: "/api/reports/export/vendors",      name: "Vendor CSV export",         body: false },
   { group: "Audit",    method: "GET",  path: "/api/audit?limit=10",              name: "Audit logs",                body: false },
 ] as const;
 
@@ -506,6 +506,7 @@ const PAGES = [
   { path: "/workflow-templates",  desc: "Template builder with ordered steps and dependency DAG" },
   { path: "/settings",            desc: "9-tab settings: Branding, System, Login/SSO, Landing, Power BI, Email, Roles, Messaging, Webhooks, SLA" },
   { path: "/help",                desc: "User manual with 14 topic sections and keyword search" },
+  { path: "/profile",             desc: "User profile — edit display name, change password, view recent activity" },
   { path: "/developer",           desc: "This page — developer setup guide and architecture reference" },
   { path: "/vendor-portal/:token",desc: "Public self-service portal — no login required" },
 ];
@@ -1219,7 +1220,7 @@ await create.mutateAsync({ data: { companyName: "Acme" } });
                     <Code>lib/theme.ts</Code> exposes <Code>applyBrandingColors(primaryHex, accentHex)</Code> which converts hex to <Code>h s% l%</Code> and sets <Code>--primary</Code>, <Code>--accent</Code>, <Code>--ring</Code>, and <Code>--sidebar-primary</Code> CSS variables on <Code>document.documentElement</Code>. Called on every login (via <Code>AuthProvider</Code>) and on every branding save in Settings.
                   </p>
                 </SubSection>
-                <SubSection title="All pages (22 routes)">
+                <SubSection title="All pages (23 routes)">
                   <div className="overflow-x-auto rounded-lg border border-border/50">
                     <table className="w-full text-[12px]">
                       <thead>
@@ -1449,8 +1450,8 @@ TOKEN=$(curl -s -X POST localhost:8080/api/auth/login \\
   -d '{"email":"admin@vendoraflow.com","password":"Admin@123"}' \\
   | python3 -c "import sys,json; print(json.load(sys.stdin)['accessToken'])")
 
-# List all vendors
-curl -s localhost:8080/api/vendors -H "Authorization: Bearer $TOKEN" | python3 -m json.tool
+# List vendors (page 1, 20 per page) — response: {data: [...], meta: {total, page, limit, totalPages}}
+curl -s "localhost:8080/api/vendors?page=1&limit=20" -H "Authorization: Bearer $TOKEN" | python3 -m json.tool
 
 # Health check
 curl localhost:8080/api/healthz
