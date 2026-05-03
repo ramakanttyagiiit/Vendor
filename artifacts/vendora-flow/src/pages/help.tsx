@@ -302,7 +302,8 @@ const SECTIONS = [
           "Go to Reports in the sidebar.",
           "Select the Vendors, Tasks, or Audit Logs tab.",
           "Apply optional filters (status, category, date range).",
-          `Click "Export CSV" to download the filtered data.`,
+          `If Reports UI → Show export buttons is enabled in Settings, click "CSV" or "Excel" to download the filtered data.`,
+          "Exports include the same filtered rows shown on screen and preserve the current date/status filters.",
         ],
       },
       {
@@ -319,6 +320,10 @@ const SECTIONS = [
       {
         heading: "Power BI Embedding",
         body: `If Power BI is configured in Settings → Power BI, an embedded report tab appears in the Reports page. Enter your Power BI Workspace ID, Report ID, Embed URL, and Access Token in Settings to activate it.`,
+      },
+      {
+        heading: "Publishing Reports UI",
+        body: `Admins can control Reports visibility from Settings → Reports UI. Use the toggles to publish or hide analytics charts, the vendor/task chart sections, and export buttons without changing code. When a section is hidden, it disappears from the Reports page for all users.`,
       },
     ],
   },

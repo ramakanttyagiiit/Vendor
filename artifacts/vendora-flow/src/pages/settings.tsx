@@ -41,6 +41,7 @@ export default function SettingsPage() {
   const [ssoForm, setSsoForm] = useState<any>({});
   const [quoteForm, setQuoteForm] = useState<any>({});
   const [powerbiForm, setPowerbiForm] = useState<any>({});
+  const [reportUiForm, setReportUiForm] = useState<any>({});
   const [smtpForm, setSmtpForm] = useState<any>({});
   const [savedTab, setSavedTab] = useState<string | null>(null);
   const [smtpTestResult, setSmtpTestResult] = useState<{ ok: boolean; msg: string } | null>(null);
@@ -81,6 +82,15 @@ export default function SettingsPage() {
       setSsoForm({ loginMode: s.loginMode ?? "password", ssoEnabled: s.ssoEnabled ?? false, ssoProvider: s.ssoProvider ?? "google", ssoClientId: s.ssoClientId ?? "", ssoClientSecret: "", ssoMetadataUrl: s.ssoMetadataUrl ?? "", ssoRedirectUrl: s.ssoRedirectUrl ?? "" });
       setQuoteForm({ landingQuoteText: s.landingQuoteText ?? "", landingQuoteAuthor: s.landingQuoteAuthor ?? "", landingQuoteAuthorTitle: s.landingQuoteAuthorTitle ?? "" });
       setPowerbiForm({ powerbiEnabled: s.powerbiEnabled ?? false, powerbiWorkspaceId: s.powerbiWorkspaceId ?? "", powerbiReportId: s.powerbiReportId ?? "", powerbiEmbedUrl: s.powerbiEmbedUrl ?? "", powerbiAccessToken: "" });
+      setReportUiForm({
+        reportsChartsPublished: s.reportsChartsPublished ?? true,
+        reportsVendorsTrendPublished: s.reportsVendorsTrendPublished ?? true,
+        reportsTasksTrendPublished: s.reportsTasksTrendPublished ?? true,
+        reportsVendorStatusPublished: s.reportsVendorStatusPublished ?? true,
+        reportsTaskStatusPublished: s.reportsTaskStatusPublished ?? true,
+        reportsTaskPriorityPublished: s.reportsTaskPriorityPublished ?? true,
+        reportsExportsPublished: s.reportsExportsPublished ?? true,
+      });
       setSmtpForm({ smtpEnabled: s.smtpEnabled ?? false, smtpHost: s.smtpHost ?? "", smtpPort: s.smtpPort ?? 587, smtpUsername: s.smtpUsername ?? "", smtpPassword: "", smtpFromEmail: s.smtpFromEmail ?? "", smtpFromName: s.smtpFromName ?? "", smtpUseTls: s.smtpUseTls ?? true });
       setMessagingForm({ slackWebhookUrl: s.slackWebhookUrl ?? "", msTeamsWebhookUrl: s.msTeamsWebhookUrl ?? "" });
     }
@@ -307,6 +317,7 @@ export default function SettingsPage() {
             <TabsTrigger value="system" className="gap-1.5"><Wrench className="w-3.5 h-3.5" />System</TabsTrigger>
             <TabsTrigger value="login" className="gap-1.5"><Shield className="w-3.5 h-3.5" />Login & SSO</TabsTrigger>
             <TabsTrigger value="landing" className="gap-1.5"><Quote className="w-3.5 h-3.5" />Landing Page</TabsTrigger>
+            <TabsTrigger value="reports" className="gap-1.5"><BarChart3 className="w-3.5 h-3.5" />Reports UI</TabsTrigger>
             <TabsTrigger value="powerbi" className="gap-1.5"><BarChart3 className="w-3.5 h-3.5" />Power BI</TabsTrigger>
             <TabsTrigger value="email" className="gap-1.5"><Mail className="w-3.5 h-3.5" />Email</TabsTrigger>
             <TabsTrigger value="roles" className="gap-1.5"><ShieldCheck className="w-3.5 h-3.5" />Roles ({roles.length})</TabsTrigger>
@@ -377,6 +388,33 @@ export default function SettingsPage() {
                   </select>
                 </div>
                 <Button size="sm" disabled={updateSettings.isPending} onClick={() => saveSection(appForm, "app")}>{updateSettings.isPending ? "Saving..." : "Save Branding"}</Button>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="reports" className="mt-4 max-w-2xl">
+            <Card className="border-border">
+              <CardHeader className="pb-3"><div className="flex items-center justify-between"><CardTitle className="text-sm">Reports UI</CardTitle><SavedBanner tab="reports" /></div></CardHeader>
+              <CardContent className="space-y-4">
+                <p className="text-xs text-muted-foreground">Publish or hide reports sections without code changes.</p>
+                {[
+                  ["reportsChartsPublished", "Show analytics charts on Reports"],
+                  ["reportsVendorsTrendPublished", "Show vendor onboarding trend chart"],
+                  ["reportsTasksTrendPublished", "Show task activity chart"],
+                  ["reportsVendorStatusPublished", "Show vendor status donut"],
+                  ["reportsTaskStatusPublished", "Show task status chart"],
+                  ["reportsTaskPriorityPublished", "Show task priority chart"],
+                  ["reportsExportsPublished", "Show export buttons"],
+                ].map(([key, label]) => (
+                  <div key={key} className="flex items-center justify-between py-2 border-b border-border last:border-b-0">
+                    <div>
+                      <p className="text-sm font-medium">{label}</p>
+                      <p className="text-xs text-muted-foreground">Control visibility from the Settings section.</p>
+                    </div>
+                    <Toggle checked={reportUiForm[key] ?? true} onChange={v => setReportUiForm((f: any) => ({ ...f, [key]: v }))} />
+                  </div>
+                ))}
+                <Button size="sm" disabled={updateSettings.isPending} onClick={() => saveSection(reportUiForm, "reports")}>{updateSettings.isPending ? "Saving..." : "Save Reports UI"}</Button>
               </CardContent>
             </Card>
           </TabsContent>

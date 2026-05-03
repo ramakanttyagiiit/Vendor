@@ -162,6 +162,7 @@ const DEFAULT_SCHED_FORM = {
 
 export default function ReportsPage() {
   const { data: settings } = useGetSettings();
+  const reportUi = settings as any;
 
   const [vendorFilters, setVendorFilters] = useState({ status: "", category: "", date_from: "", date_to: "" });
   const [taskFilters, setTaskFilters] = useState({ status: "", priority: "", date_from: "", date_to: "" });
@@ -280,6 +281,13 @@ export default function ReportsPage() {
 
   const powerbiEnabled = (settings as any)?.powerbiEnabled;
   const powerbiEmbedUrl = (settings as any)?.powerbiEmbedUrl;
+  const chartsPublished = reportUi?.reportsChartsPublished ?? true;
+  const exportsPublished = reportUi?.reportsExportsPublished ?? true;
+  const vendorsTrendPublished = reportUi?.reportsVendorsTrendPublished ?? true;
+  const tasksTrendPublished = reportUi?.reportsTasksTrendPublished ?? true;
+  const vendorStatusPublished = reportUi?.reportsVendorStatusPublished ?? true;
+  const taskStatusPublished = reportUi?.reportsTaskStatusPublished ?? true;
+  const taskPriorityPublished = reportUi?.reportsTaskPriorityPublished ?? true;
 
   const fetchSchedules = () => {
     const token = localStorage.getItem("vendora_access");
@@ -420,7 +428,7 @@ export default function ReportsPage() {
         </div>
 
         {/* ── VISUAL ANALYTICS PANEL ── */}
-        {(vendors.length > 0 || tasks.length > 0) && (
+        {chartsPublished && (vendors.length > 0 || tasks.length > 0) && (
           <div className="space-y-3">
             <div className="flex items-center gap-2">
               <BarChart3 className="w-3.5 h-3.5 text-primary" />
@@ -431,6 +439,7 @@ export default function ReportsPage() {
             {/* Row 1 — Vendor Onboarding Trend + Vendor Status */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {/* Area chart: vendor trend */}
+              {vendorsTrendPublished && (
               <Card className="border-border md:col-span-2">
                 <CardHeader className="pb-0 pt-4 px-5">
                   <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
@@ -462,8 +471,10 @@ export default function ReportsPage() {
                   </ResponsiveContainer>
                 </CardContent>
               </Card>
+              )}
 
               {/* Donut: vendor status */}
+              {vendorStatusPublished && (
               <Card className="border-border">
                 <CardHeader className="pb-0 pt-4 px-5">
                   <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
@@ -496,11 +507,13 @@ export default function ReportsPage() {
                   )}
                 </CardContent>
               </Card>
+              )}
             </div>
 
             {/* Row 2 — Task Trend + Task Status + Priority */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {/* Area chart: task trend */}
+              {tasksTrendPublished && (
               <Card className="border-border md:col-span-2">
                 <CardHeader className="pb-0 pt-4 px-5">
                   <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
@@ -532,10 +545,12 @@ export default function ReportsPage() {
                   </ResponsiveContainer>
                 </CardContent>
               </Card>
+              )}
 
               {/* Stacked: task status + priority */}
               <div className="space-y-3">
                 {/* Task status mini bar */}
+                {taskStatusPublished && (
                 <Card className="border-border">
                   <CardHeader className="pb-0 pt-3 px-4">
                     <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
@@ -560,8 +575,10 @@ export default function ReportsPage() {
                     )}
                   </CardContent>
                 </Card>
+                )}
 
                 {/* Task priority mini bar */}
+                {taskPriorityPublished && (
                 <Card className="border-border">
                   <CardHeader className="pb-0 pt-3 px-4">
                     <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
@@ -586,6 +603,7 @@ export default function ReportsPage() {
                     )}
                   </CardContent>
                 </Card>
+                )}
               </div>
             </div>
           </div>
@@ -604,6 +622,7 @@ export default function ReportsPage() {
 
           {/* VENDORS TAB */}
           <TabsContent value="vendors" className="mt-4 space-y-4">
+            {exportsPublished && (
             <Card className="border-border">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
@@ -682,10 +701,12 @@ export default function ReportsPage() {
                 </div>
               </CardContent>
             </Card>
+            )}
           </TabsContent>
 
           {/* TASKS TAB */}
           <TabsContent value="tasks" className="mt-4 space-y-4">
+            {exportsPublished && (
             <Card className="border-border">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
@@ -760,10 +781,12 @@ export default function ReportsPage() {
                 </div>
               </CardContent>
             </Card>
+            )}
           </TabsContent>
 
           {/* AUDIT TAB */}
           <TabsContent value="audit" className="mt-4 space-y-4">
+            {exportsPublished && (
             <Card className="border-border">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
@@ -827,6 +850,7 @@ export default function ReportsPage() {
                 </div>
               </CardContent>
             </Card>
+            )}
           </TabsContent>
 
           {/* SCHEDULES TAB */}
