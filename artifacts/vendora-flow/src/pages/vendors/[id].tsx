@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import {
   ArrowLeft, CheckCircle2, XCircle, FileText, TrendingUp,
   ShieldAlert, AlertTriangle, Copy, ExternalLink, Link2,
-  CalendarClock,
+  CalendarClock, Trash2, History, UserCheck, Clock, ChevronDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -54,11 +54,12 @@ export default function VendorDetailPage() {
   const vendorId = parseInt(id!);
   const { toast } = useToast();
   const qc = useQueryClient();
-
   const [rejectOpen, setRejectOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [docOpen, setDocOpen] = useState(false);
-  const [docForm, setDocForm] = useState({ documentType: "", fileName: "", fileUrl: "", expiryDate: "" });
+  const [docForm, setDocForm] = useState({ documentType: "", fileName: "", fileUrl: "", expiryDate: "", notes: "" });
+  const [approveNotesOpen, setApproveNotesOpen] = useState(false);
+  const [approveNotes, setApproveNotes] = useState("");
   const [portalOpen, setPortalOpen] = useState(false);
   const [portalForm, setPortalForm] = useState({ message: "", expiryDays: 7 });
   const [portalLink, setPortalLink] = useState<string | null>(null);
@@ -77,6 +78,27 @@ export default function VendorDetailPage() {
   const rejectMutation = useRejectVendor();
   const uploadDoc = useUploadVendorDocument();
 
+  const { data: approvalHistory } = useQuery<any[]>({
+    queryKey: ["vendor-approval-history", vendorId],
+    queryFn: () => apiFetch(`/vendors/${vendorId}/approval-history`),
+    enabled: !!vendorId,
+  });
+
+  const deleteDocMutation = useMutation({
+    mutationFn: (docId: number) =>
+      apiFetch(`/vendors/${vendorId}/documents/${docId}`, { method: "DELETE" }),
+    onSuccess: () => { refetchDocs(); toast({ title: "Document removed." }); },
+  });
+
+  const updateDocStatus = useMutation({
+    mutationFn: ({ docId, status }: { docId: number; status: string }) =>
+      apiFetch(`/vendors/${vendorId}/documents/${docId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      }),
+    onSuccess: () => refetchDocs(),
+  });
+
   const generatePortalMutation = useMutation({
     mutationFn: () =>
       apiFetch(`/vendors/${vendorId}/portal-link`, {
@@ -90,8 +112,15 @@ export default function VendorDetailPage() {
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
-  const handleApprove = async () => {
-    await approveMutation.mutateAsync({ id: vendorId, data: {} });
+  const handleApprove = () => {
+    setApproveNotes("");
+    setApproveNotesOpen(true);
+  };
+
+  const handleApproveConfirm = async () => {
+    await approveMutation.mutateAsync({ id: vendorId, data: { comments: approveNotes || undefined } });
+    setApproveNotesOpen(false);
+    qc.invalidateQueries({ queryKey: ["vendor-approval-history", vendorId] });
     refetch();
   };
 
@@ -105,7 +134,7 @@ export default function VendorDetailPage() {
     e.preventDefault();
     await uploadDoc.mutateAsync({ id: vendorId, data: docForm });
     setDocOpen(false);
-    setDocForm({ documentType: "", fileName: "", fileUrl: "", expiryDate: "" });
+    setDocForm({ documentType: "", fileName: "", fileUrl: "", expiryDate: "", notes: "" });
     refetchDocs();
   };
 
@@ -218,6 +247,10 @@ export default function VendorDetailPage() {
             <TabsTrigger value="details">Details</TabsTrigger>
             <TabsTrigger value="documents">Documents ({(docs as any[])?.length ?? 0})</TabsTrigger>
             <TabsTrigger value="performance">Performance</TabsTrigger>
+            <TabsTrigger value="history">
+              <History className="w-3 h-3 mr-1" />
+              Approval History
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="details" className="mt-3">
@@ -284,15 +317,25 @@ export default function VendorDetailPage() {
                       ? Math.ceil((new Date(doc.expiryDate).getTime() - Date.now()) / 86400000)
                       : null;
                     const expiryWarn = daysLeft !== null && daysLeft <= 30 && daysLeft > 0;
+                    const STATUS_CYCLE: Record<string, string> = { pending: "valid", valid: "expired", expired: "pending" };
+                    const STATUS_CLR: Record<string, string> = {
+                      pending: "text-amber-400 bg-amber-500/15 border-amber-500/25",
+                      valid: "text-emerald-400 bg-emerald-500/15 border-emerald-500/25",
+                      expired: "text-red-400 bg-red-500/15 border-red-500/25",
+                    };
                     return (
                       <div key={doc.id} className={cn(
-                        "flex items-center justify-between px-4 py-3",
+                        "flex items-start justify-between px-4 py-3",
                         isExpired && "bg-red-500/[0.05]",
                         expiryWarn && "bg-amber-500/[0.05]"
                       )}>
-                        <div>
+                        <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium">{doc.documentType}</p>
                           <p className="text-xs text-muted-foreground">{doc.fileName}</p>
+                          {doc.notes && <p className="text-xs text-muted-foreground/70 italic mt-0.5">{doc.notes}</p>}
+                          {doc.uploadedByName && (
+                            <p className="text-[10px] text-muted-foreground/50 mt-0.5">by {doc.uploadedByName}</p>
+                          )}
                           {hasExpiry && (
                             <div className={cn(
                               "flex items-center gap-1 mt-0.5",
@@ -307,18 +350,30 @@ export default function VendorDetailPage() {
                             </div>
                           )}
                         </div>
-                        <div className="flex items-center gap-2">
-                          {isExpired && (
-                            <span className="text-xs text-red-400 bg-red-500/15 px-1.5 py-0.5 rounded border border-red-500/25">Expired</span>
-                          )}
+                        <div className="flex items-center gap-2 shrink-0 ml-3">
+                          <button
+                            onClick={() => updateDocStatus.mutate({ docId: doc.id, status: STATUS_CYCLE[doc.status] ?? "valid" })}
+                            className={cn("text-[11px] font-medium px-1.5 py-0.5 rounded border capitalize transition-colors cursor-pointer hover:opacity-80", STATUS_CLR[doc.status] ?? STATUS_CLR.pending)}
+                            title="Click to cycle status"
+                          >
+                            {doc.status}
+                          </button>
                           {expiryWarn && !isExpired && (
-                            <span className="text-xs text-amber-400 bg-amber-500/15 px-1.5 py-0.5 rounded border border-amber-500/25 flex items-center gap-1">
-                              <AlertTriangle className="w-3 h-3" />Expiring
+                            <span className="text-xs text-amber-400 flex items-center gap-0.5">
+                              <AlertTriangle className="w-3 h-3" />
                             </span>
                           )}
                           {doc.fileUrl && (
                             <a href={doc.fileUrl} target="_blank" rel="noreferrer" className="text-xs text-primary hover:underline">View</a>
                           )}
+                          <button
+                            onClick={() => deleteDocMutation.mutate(doc.id)}
+                            disabled={deleteDocMutation.isPending}
+                            className="text-muted-foreground/40 hover:text-red-400 transition-colors p-0.5 rounded"
+                            title="Delete document"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       </div>
                     );
@@ -326,6 +381,52 @@ export default function VendorDetailPage() {
                 </div>
               )}
             </div>
+          </TabsContent>
+
+          <TabsContent value="history" className="mt-3">
+            {(!approvalHistory || approvalHistory.length === 0) ? (
+              <div className="border border-border rounded-lg p-8 text-center text-sm text-muted-foreground">
+                No approval events recorded yet.
+              </div>
+            ) : (
+              <div className="border border-border rounded-lg divide-y divide-border">
+                {approvalHistory.map((item: any, i: number) => {
+                  const isApproved = item.action.startsWith("approved_");
+                  const isRejected = item.action === "rejected";
+                  const stepLabel: Record<string, string> = {
+                    approved_ops: "Ops Review",
+                    approved_legal: "Legal Review",
+                    approved_finance: "Finance Approval",
+                    rejected: "Rejected",
+                    created: "Created",
+                  };
+                  return (
+                    <div key={item.id} className="flex items-start gap-3 px-4 py-3">
+                      <div className={cn(
+                        "w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5",
+                        isApproved ? "bg-emerald-500/15" : isRejected ? "bg-red-500/15" : "bg-muted/40"
+                      )}>
+                        {isApproved
+                          ? <UserCheck className="w-3.5 h-3.5 text-emerald-400" />
+                          : isRejected
+                            ? <XCircle className="w-3.5 h-3.5 text-red-400" />
+                            : <CheckCircle2 className="w-3.5 h-3.5 text-muted-foreground" />}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-semibold text-foreground">
+                          {stepLabel[item.action] ?? item.action.replace(/_/g, " ")}
+                        </p>
+                        <p className="text-sm text-muted-foreground mt-0.5 leading-snug">{item.description}</p>
+                        <p className="text-[10px] text-muted-foreground/50 mt-1">by {item.approverName}</p>
+                      </div>
+                      <span className="text-[10px] text-muted-foreground/50 shrink-0 mt-0.5">
+                        {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : ""}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </TabsContent>
 
           <TabsContent value="performance" className="mt-3">
@@ -351,6 +452,44 @@ export default function VendorDetailPage() {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Approve with notes dialog */}
+      <Dialog open={approveNotesOpen} onOpenChange={setApproveNotesOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <UserCheck className="w-4 h-4 text-emerald-400" />
+              Approve Vendor
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Advancing <strong className="text-foreground">{vendor?.companyName}</strong> to the next approval stage.
+              Optionally add review notes.
+            </p>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Review Notes (optional)</Label>
+              <Textarea
+                value={approveNotes}
+                onChange={e => setApproveNotes(e.target.value)}
+                placeholder="e.g. Documentation verified, compliance checks passed..."
+                rows={3}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setApproveNotesOpen(false)}>Cancel</Button>
+            <Button
+              onClick={handleApproveConfirm}
+              disabled={approveMutation.isPending}
+              className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              {approveMutation.isPending ? "Approving..." : "Confirm Approval"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Reject dialog */}
       <Dialog open={rejectOpen} onOpenChange={setRejectOpen}>
@@ -390,9 +529,20 @@ export default function VendorDetailPage() {
               <Label className="text-xs">Expiry Date (optional)</Label>
               <Input type="date" value={docForm.expiryDate} onChange={e => setDocForm(f => ({ ...f, expiryDate: e.target.value }))} />
             </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Internal Notes (optional)</Label>
+              <Textarea
+                value={docForm.notes}
+                onChange={e => setDocForm(f => ({ ...f, notes: e.target.value }))}
+                placeholder="e.g. Verified by legal team, valid until renewal date..."
+                rows={2}
+              />
+            </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setDocOpen(false)}>Cancel</Button>
-              <Button type="submit" disabled={uploadDoc.isPending}>Upload</Button>
+              <Button type="submit" disabled={uploadDoc.isPending}>
+                {uploadDoc.isPending ? "Uploading..." : "Upload"}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>

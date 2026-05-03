@@ -60,6 +60,7 @@ export default function VendorsPage() {
   const [status, setStatus] = useState("");
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [bulkAction, setBulkAction] = useState("approve");
+  const [bulkCategory, setBulkCategory] = useState("preferred");
   const [savedViewsOpen, setSavedViewsOpen] = useState(false);
   const [saveViewName, setSaveViewName] = useState("");
 
@@ -251,11 +252,26 @@ export default function VendorsPage() {
               <option value="set_category">Set Category</option>
               <option value="delete">Delete</option>
             </select>
+            {bulkAction === "set_category" && (
+              <select
+                value={bulkCategory}
+                onChange={e => setBulkCategory(e.target.value)}
+                className="h-7 text-xs border border-blue-500/30 rounded px-2 bg-background text-foreground"
+              >
+                {["new", "existing", "preferred", "blacklisted"].map(c => (
+                  <option key={c} value={c}>{c.charAt(0).toUpperCase() + c.slice(1)}</option>
+                ))}
+              </select>
+            )}
             <Button
               size="sm" variant="default"
               className="h-7 text-xs gap-1.5"
               disabled={bulkMutation.isPending}
-              onClick={() => bulkMutation.mutate({ ids: Array.from(selected), action: bulkAction })}
+              onClick={() => bulkMutation.mutate({
+                ids: Array.from(selected),
+                action: bulkAction,
+                value: bulkAction === "set_category" ? bulkCategory : undefined,
+              })}
             >
               Apply
             </Button>

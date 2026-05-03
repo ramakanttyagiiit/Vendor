@@ -76,6 +76,8 @@ class VendorDocument(Base):
     file_url = Column(String, nullable=False)
     file_size = Column(Integer, nullable=True)
     status = Column(String, nullable=False, default="pending")
+    notes = Column(Text, nullable=True)
+    uploaded_by = Column(Integer, ForeignKey("users.id"), nullable=True)
     expiry_date = Column(DateTime(timezone=True), nullable=True)
     uploaded_at = Column(DateTime(timezone=True), server_default=func.now())
 

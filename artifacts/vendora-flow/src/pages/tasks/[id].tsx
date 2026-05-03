@@ -12,9 +12,37 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { ArrowLeft, CheckCircle2, XCircle, Send, MessageSquare } from "lucide-react";
+import { ArrowLeft, CheckCircle2, XCircle, Send, MessageSquare, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/lib/auth";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+
+const BASE = (import.meta.env.BASE_URL ?? "").replace(/\/$/, "");
+const API = `${BASE}/api`;
+
+async function apiFetch(path: string, options?: RequestInit) {
+  const token = localStorage.getItem("vendora_access");
+  const res = await fetch(`${API}${path}`, {
+    ...options,
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...options?.headers },
+  });
+  if (!res.ok) throw new Error("API error");
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+function relativeTime(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime();
+  const s = Math.floor(diff / 1000);
+  if (s < 60) return "just now";
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.floor(h / 24);
+  if (d < 30) return `${d}d ago`;
+  return new Date(iso).toLocaleDateString();
+}
 
 const STATUS_COLORS: Record<string, string> = {
   draft: "bg-white/[0.07] text-white/45",
@@ -38,6 +66,7 @@ export default function TaskDetailPage() {
   const [reason, setReason] = useState("");
   const [comment, setComment] = useState("");
 
+  const qc = useQueryClient();
   const { data: task, isLoading, refetch } = useGetTask(taskId, { query: { enabled: !!taskId } as any });
   const { data: comments, refetch: refetchComments } = useListTaskComments(taskId, { query: { enabled: !!taskId } as any });
   const { data: subtasks } = useListSubtasks(taskId, { query: { enabled: !!taskId } as any });
@@ -45,6 +74,11 @@ export default function TaskDetailPage() {
   const approveMutation = useApproveTask();
   const rejectMutation = useRejectTask();
   const createComment = useCreateTaskComment();
+
+  const deleteComment = useMutation({
+    mutationFn: (cid: number) => apiFetch(`/tasks/${taskId}/comments/${cid}`, { method: "DELETE" }),
+    onSuccess: () => refetchComments(),
+  });
 
   const handleApprove = async () => {
     await approveMutation.mutateAsync({ id: taskId, data: {} });
@@ -142,26 +176,41 @@ export default function TaskDetailPage() {
           </TabsList>
 
           <TabsContent value="comments" className="mt-3 space-y-3">
-            <div className="space-y-2 max-h-64 overflow-y-auto">
+            <div className="space-y-1 max-h-72 overflow-y-auto pr-1">
               {((comments as any[]) ?? []).length === 0 ? (
-                <p className="text-sm text-muted-foreground py-4 text-center">No comments yet</p>
+                <div className="text-center py-8">
+                  <MessageSquare className="w-6 h-6 text-muted-foreground/30 mx-auto mb-2" />
+                  <p className="text-sm text-muted-foreground">No comments yet — start the conversation</p>
+                </div>
               ) : ((comments as any[]) ?? []).map((c: any) => (
-                <div key={c.id} className="flex gap-2.5">
-                  <div className="w-6 h-6 rounded-full bg-primary/20 flex items-center justify-center text-primary text-xs font-bold shrink-0">
+                <div key={c.id} className="flex gap-2.5 group hover:bg-muted/10 rounded-lg px-2 py-2 transition-colors">
+                  <div className="w-7 h-7 rounded-full bg-primary/20 flex items-center justify-center text-primary text-xs font-bold shrink-0">
                     {c.userName?.charAt(0) ?? "?"}
                   </div>
-                  <div className="flex-1">
+                  <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-medium">{c.userName}</span>
-                      <span className="text-[10px] text-muted-foreground capitalize">{c.userRole?.replace("_", " ")}</span>
-                      <span className="text-[10px] text-muted-foreground ml-auto">{new Date(c.createdAt).toLocaleString()}</span>
+                      <span className="text-xs font-semibold text-foreground">{c.userName}</span>
+                      <span className="text-[10px] text-muted-foreground/60 capitalize">{c.userRole?.replace(/_/g, " ")}</span>
+                      <span className="text-[10px] text-muted-foreground/50 ml-auto" title={new Date(c.createdAt).toLocaleString()}>
+                        {relativeTime(c.createdAt)}
+                      </span>
+                      {(c.userId === user?.id || user?.role === "super_admin") && (
+                        <button
+                          onClick={() => deleteComment.mutate(c.id)}
+                          disabled={deleteComment.isPending}
+                          className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground/40 hover:text-red-400 p-0.5 rounded"
+                          title="Delete comment"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
                     </div>
-                    <p className="text-sm text-foreground mt-0.5">{c.content}</p>
+                    <p className="text-sm text-foreground mt-0.5 leading-relaxed">{c.content}</p>
                   </div>
                 </div>
               ))}
             </div>
-            <form onSubmit={handleComment} className="flex gap-2">
+            <form onSubmit={handleComment} className="flex gap-2 pt-1 border-t border-border">
               <Input
                 value={comment}
                 onChange={e => setComment(e.target.value)}

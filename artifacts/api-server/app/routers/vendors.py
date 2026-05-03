@@ -120,8 +120,10 @@ def approve_vendor(
     new_status, next_step = step_flow[current_step]
     vendor.approval_status = new_status if next_step != "completed" else "approved"
     vendor.approval_step = next_step
-    create_audit_log(db, "vendor", vendor.id, f"approved_{current_step}", current_user.id,
-                     description=f"Vendor approved at {current_step} stage by {current_user.name}")
+    desc = f"Vendor approved at {current_step} stage by {current_user.name}"
+    if body.comments:
+        desc += f" — {body.comments}"
+    create_audit_log(db, "vendor", vendor.id, f"approved_{current_step}", current_user.id, description=desc)
     db.commit()
     db.refresh(vendor)
     return _to_out(vendor)
@@ -236,10 +238,14 @@ def get_vendor_risk_score(id: int, current_user=Depends(get_current_user), db: S
 def list_vendor_documents(id: int, current_user=Depends(get_current_user), db: Session = Depends(get_db)):
     _get_or_404(db, id)
     docs = db.query(models.VendorDocument).filter(models.VendorDocument.vendor_id == id).all()
+    uploader_ids = [d.uploaded_by for d in docs if d.uploaded_by]
+    uploaders = {u.id: u for u in db.query(models.User).filter(models.User.id.in_(uploader_ids)).all()} if uploader_ids else {}
     return [schemas.VendorDocumentOut(
         id=d.id, vendorId=d.vendor_id, documentType=d.document_type,
         fileName=d.file_name, fileUrl=d.file_url, fileSize=d.file_size,
-        status=d.status, expiryDate=d.expiry_date, uploadedAt=d.uploaded_at
+        status=d.status, notes=d.notes, uploadedBy=d.uploaded_by,
+        uploadedByName=uploaders[d.uploaded_by].name if d.uploaded_by and d.uploaded_by in uploaders else None,
+        expiryDate=d.expiry_date, uploadedAt=d.uploaded_at,
     ) for d in docs]
 
 
@@ -263,6 +269,8 @@ def upload_vendor_document(
         file_name=body.fileName,
         file_url=body.fileUrl,
         file_size=body.fileSize,
+        notes=body.notes,
+        uploaded_by=current_user.id,
         expiry_date=expiry,
     )
     db.add(doc)
@@ -271,8 +279,86 @@ def upload_vendor_document(
     return schemas.VendorDocumentOut(
         id=doc.id, vendorId=doc.vendor_id, documentType=doc.document_type,
         fileName=doc.file_name, fileUrl=doc.file_url, fileSize=doc.file_size,
-        status=doc.status, expiryDate=doc.expiry_date, uploadedAt=doc.uploaded_at
+        status=doc.status, notes=doc.notes, uploadedBy=doc.uploaded_by,
+        uploadedByName=current_user.name, expiryDate=doc.expiry_date, uploadedAt=doc.uploaded_at
     )
+
+
+@router.patch("/{id}/documents/{doc_id}", response_model=schemas.VendorDocumentOut)
+def update_vendor_document(
+    id: int,
+    doc_id: int,
+    body: schemas.UpdateDocumentBody,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _get_or_404(db, id)
+    doc = db.query(models.VendorDocument).filter(
+        models.VendorDocument.id == doc_id,
+        models.VendorDocument.vendor_id == id,
+    ).first()
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+    if body.status is not None:
+        doc.status = body.status
+    if body.notes is not None:
+        doc.notes = body.notes
+    if body.expiryDate is not None:
+        try:
+            doc.expiry_date = datetime.fromisoformat(body.expiryDate.replace("Z", "+00:00"))
+        except ValueError:
+            pass
+    db.commit()
+    db.refresh(doc)
+    uploader = db.query(models.User).filter(models.User.id == doc.uploaded_by).first() if doc.uploaded_by else None
+    return schemas.VendorDocumentOut(
+        id=doc.id, vendorId=doc.vendor_id, documentType=doc.document_type,
+        fileName=doc.file_name, fileUrl=doc.file_url, fileSize=doc.file_size,
+        status=doc.status, notes=doc.notes, uploadedBy=doc.uploaded_by,
+        uploadedByName=uploader.name if uploader else None,
+        expiryDate=doc.expiry_date, uploadedAt=doc.uploaded_at,
+    )
+
+
+@router.delete("/{id}/documents/{doc_id}", status_code=204)
+def delete_vendor_document(
+    id: int,
+    doc_id: int,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _get_or_404(db, id)
+    doc = db.query(models.VendorDocument).filter(
+        models.VendorDocument.id == doc_id,
+        models.VendorDocument.vendor_id == id,
+    ).first()
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+    db.delete(doc)
+    db.commit()
+
+
+@router.get("/{id}/approval-history", response_model=list)
+def get_vendor_approval_history(
+    id: int,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _get_or_404(db, id)
+    logs = db.query(models.AuditLog).filter(
+        models.AuditLog.entity_type == "vendor",
+        models.AuditLog.entity_id == id,
+        models.AuditLog.action.in_(["approved_ops", "approved_legal", "approved_finance", "rejected", "created"]),
+    ).order_by(models.AuditLog.created_at.asc()).all()
+    user_ids = [l.user_id for l in logs if l.user_id]
+    users = {u.id: u for u in db.query(models.User).filter(models.User.id.in_(user_ids)).all()} if user_ids else {}
+    return [schemas.ApprovalHistoryItem(
+        id=l.id,
+        action=l.action,
+        description=l.description,
+        approverName=users[l.user_id].name if l.user_id and l.user_id in users else "System",
+        createdAt=l.created_at.isoformat() if l.created_at else None,
+    ) for l in logs]
 
 
 @router.get("/{id}/performance", response_model=schemas.VendorPerformance)

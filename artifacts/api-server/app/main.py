@@ -264,6 +264,8 @@ async def lifespan(app: FastAPI):
             conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS digest_frequency VARCHAR"))
             conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS digest_day_of_week INTEGER"))
             conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS digest_last_sent TIMESTAMPTZ"))
+            conn.execute(text("ALTER TABLE vendor_documents ADD COLUMN IF NOT EXISTS notes TEXT"))
+            conn.execute(text("ALTER TABLE vendor_documents ADD COLUMN IF NOT EXISTS uploaded_by INTEGER"))
             conn.commit()
     except Exception as e:
         logger.warning(f"Column migration skipped: {e}")

@@ -262,6 +262,26 @@ def create_task_comment(
     )
 
 
+@router.delete("/{id}/comments/{cid}", status_code=204)
+def delete_task_comment(
+    id: int,
+    cid: int,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _get_or_404(db, id)
+    comment = db.query(models.TaskComment).filter(
+        models.TaskComment.id == cid,
+        models.TaskComment.task_id == id,
+    ).first()
+    if not comment:
+        raise HTTPException(status_code=404, detail="Comment not found")
+    if comment.user_id != current_user.id and current_user.role not in ("super_admin", "admin"):
+        raise HTTPException(status_code=403, detail="Cannot delete another user's comment")
+    db.delete(comment)
+    db.commit()
+
+
 @router.get("/{id}/subtasks", response_model=list)
 def list_subtasks(id: int, current_user=Depends(get_current_user), db: Session = Depends(get_db)):
     _get_or_404(db, id)

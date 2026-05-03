@@ -171,6 +171,9 @@ class VendorDocumentOut(BaseModel):
     fileUrl: str
     fileSize: Optional[int] = None
     status: str
+    notes: Optional[str] = None
+    uploadedBy: Optional[int] = None
+    uploadedByName: Optional[str] = None
     expiryDate: Optional[datetime] = None
     uploadedAt: datetime
 
@@ -184,6 +187,21 @@ class UploadDocumentBody(BaseModel):
     fileUrl: str
     fileSize: Optional[int] = None
     expiryDate: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class UpdateDocumentBody(BaseModel):
+    status: Optional[str] = None
+    notes: Optional[str] = None
+    expiryDate: Optional[str] = None
+
+
+class ApprovalHistoryItem(BaseModel):
+    id: int
+    action: str
+    description: str
+    approverName: str
+    createdAt: Optional[str] = None
 
 
 class ExpiringDocumentOut(BaseModel):
