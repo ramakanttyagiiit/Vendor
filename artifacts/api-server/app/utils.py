@@ -50,6 +50,34 @@ def create_audit_log(
     db.add(log)
 
 
+def send_webhook(url: str, secret: str | None, event: str, payload: dict) -> bool:
+    import json
+    import urllib.request
+    import urllib.error
+    import hmac
+    import hashlib
+    from datetime import datetime, timezone
+
+    body = json.dumps({"event": event, "timestamp": datetime.now(timezone.utc).isoformat(), "data": payload}).encode("utf-8")
+    headers_dict = {"Content-Type": "application/json", "User-Agent": "VendoraFlow-Webhook/1.0"}
+    if secret:
+        sig = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+        headers_dict["X-Vendora-Signature"] = f"sha256={sig}"
+    req = urllib.request.Request(url, data=body, headers=headers_dict, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return resp.status < 300
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).error(f"Webhook delivery failed to {url}: {e}")
+        return False
+
+
+def send_email_notification(settings, to_emails: list, subject: str, html_body: str) -> bool:
+    from . import email_utils
+    return email_utils.send_email(settings=settings, to_emails=to_emails, subject=subject, html_body=html_body)
+
+
 def create_notification(
     db: Session,
     user_id: int,

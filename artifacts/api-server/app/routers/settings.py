@@ -172,6 +172,105 @@ def delete_sla_config(
     db.commit()
 
 
+@router.get("/webhook", response_model=list)
+def list_webhooks(
+    current_user: models.User = Depends(require_roles("super_admin", "ops_team")),
+    db: Session = Depends(get_db),
+):
+    webhooks = db.query(models.WebhookConfig).order_by(models.WebhookConfig.created_at.desc()).all()
+    return [_webhook_out(w) for w in webhooks]
+
+
+@router.post("/webhook", status_code=201)
+def create_webhook(
+    body: schemas.CreateWebhookBody,
+    current_user: models.User = Depends(require_roles("super_admin")),
+    db: Session = Depends(get_db),
+):
+    wh = models.WebhookConfig(
+        url=body.url,
+        secret=body.secret,
+        events=body.events or [],
+        is_enabled=True,
+        created_by=current_user.id,
+    )
+    db.add(wh)
+    db.commit()
+    db.refresh(wh)
+    create_audit_log(db, "webhook", wh.id, "created", current_user.id, f"Webhook created: {body.url}")
+    db.commit()
+    return _webhook_out(wh)
+
+
+@router.patch("/webhook/{id}")
+def update_webhook(
+    id: int,
+    body: schemas.UpdateWebhookBody,
+    current_user: models.User = Depends(require_roles("super_admin")),
+    db: Session = Depends(get_db),
+):
+    wh = db.query(models.WebhookConfig).filter(models.WebhookConfig.id == id).first()
+    if not wh:
+        raise HTTPException(status_code=404, detail="Webhook not found")
+    for field, attr in [("url", "url"), ("secret", "secret"), ("isEnabled", "is_enabled"), ("events", "events")]:
+        val = getattr(body, field, None) if hasattr(body, field) else body.model_dump(exclude_none=True).get(field)
+    updates = body.model_dump(exclude_none=True)
+    if "url" in updates:
+        wh.url = updates["url"]
+    if "secret" in updates:
+        wh.secret = updates["secret"]
+    if "isEnabled" in updates:
+        wh.is_enabled = updates["isEnabled"]
+    if "events" in updates:
+        wh.events = updates["events"]
+    db.commit()
+    db.refresh(wh)
+    return _webhook_out(wh)
+
+
+@router.delete("/webhook/{id}", status_code=204)
+def delete_webhook(
+    id: int,
+    current_user: models.User = Depends(require_roles("super_admin")),
+    db: Session = Depends(get_db),
+):
+    wh = db.query(models.WebhookConfig).filter(models.WebhookConfig.id == id).first()
+    if not wh:
+        raise HTTPException(status_code=404, detail="Webhook not found")
+    db.delete(wh)
+    db.commit()
+
+
+@router.post("/webhook/{id}/test")
+def test_webhook(
+    id: int,
+    current_user: models.User = Depends(require_roles("super_admin")),
+    db: Session = Depends(get_db),
+):
+    from ..utils import send_webhook
+    wh = db.query(models.WebhookConfig).filter(models.WebhookConfig.id == id).first()
+    if not wh:
+        raise HTTPException(status_code=404, detail="Webhook not found")
+    ok = send_webhook(wh.url, wh.secret, "test", {
+        "message": "This is a test webhook from VendoraFlow",
+        "sentBy": current_user.email,
+    })
+    if ok:
+        return {"message": f"Test webhook delivered to {wh.url}"}
+    raise HTTPException(status_code=502, detail=f"Failed to deliver webhook to {wh.url}")
+
+
+def _webhook_out(w: models.WebhookConfig) -> dict:
+    return {
+        "id": w.id,
+        "url": w.url,
+        "secret": "•" * 8 if w.secret else None,
+        "isEnabled": w.is_enabled,
+        "events": w.events or [],
+        "createdAt": w.created_at.isoformat() if w.created_at else None,
+    }
+
+
 def _to_out(s: models.AppSettings) -> schemas.AppSettingsOut:
     return schemas.AppSettingsOut(
         id=s.id, appName=s.app_name, logoUrl=s.logo_url, faviconUrl=s.favicon_url,

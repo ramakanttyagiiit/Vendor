@@ -939,3 +939,39 @@ class ApplyTemplateOut(BaseModel):
     parentTaskId: int
     subtasksCreated: int
     subtaskIds: List[int]
+
+
+# ── WEBHOOKS ──────────────────────────────────────────────────────────────────
+
+WEBHOOK_EVENTS = ["portal_submission", "doc_expiry", "vendor_approved", "task_approved", "vendor_rejected", "task_rejected"]
+
+
+class WebhookConfigOut(BaseModel):
+    id: int
+    url: str
+    secret: Optional[str] = None
+    isEnabled: bool
+    events: List[str]
+    createdAt: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class CreateWebhookBody(BaseModel):
+    url: str
+    secret: Optional[str] = None
+    events: List[str] = []
+
+
+class UpdateWebhookBody(BaseModel):
+    url: Optional[str] = None
+    secret: Optional[str] = None
+    isEnabled: Optional[bool] = None
+    events: Optional[List[str]] = None
+
+
+class ExpiryCheckResult(BaseModel):
+    checked: int
+    notified: int
+    webhooksFired: int

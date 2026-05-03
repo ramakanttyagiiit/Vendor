@@ -6,7 +6,7 @@ from typing import Optional
 from .. import models, schemas
 from ..auth import get_current_user
 from ..database import get_db
-from ..utils import create_notification
+from ..utils import create_notification, send_webhook, send_email_notification
 
 router = APIRouter(tags=["vendor-portal"])
 
@@ -130,4 +130,37 @@ def submit_portal_form(token: str, body: schemas.PortalSubmitBody, db: Session =
         )
 
     db.commit()
+
+    # Fire webhooks configured for portal_submission
+    webhook_payload = {
+        "vendorId": vendor.id,
+        "vendorName": vendor.company_name,
+        "contactPerson": vendor.contact_person,
+        "email": vendor.email,
+        "submittedAt": now.isoformat(),
+    }
+    webhook_cfgs = db.query(models.WebhookConfig).filter(models.WebhookConfig.is_enabled == True).all()
+    for wh in webhook_cfgs:
+        if "portal_submission" in (wh.events or []):
+            send_webhook(wh.url, wh.secret, "portal_submission", webhook_payload)
+
+    # Send email to the portal link creator
+    if pt.created_by:
+        creator = db.query(models.User).filter(models.User.id == pt.created_by).first()
+        app_settings = db.query(models.AppSettings).first()
+        if creator and app_settings and app_settings.smtp_enabled:
+            html = f"""
+<div style="font-family:sans-serif;max-width:480px;padding:24px;border:1px solid #e5e7eb;border-radius:8px;">
+  <h2 style="font-size:18px;color:#111827;margin:0 0 12px;">Portal Submission Received</h2>
+  <p style="color:#374151;font-size:14px;">
+    <strong>{vendor.company_name}</strong> ({vendor.contact_person}) has submitted their vendor details via the self-service portal.
+  </p>
+  <p style="color:#6b7280;font-size:13px;">Review and verify the details in VendoraFlow.</p>
+</div>"""
+            send_email_notification(
+                app_settings, [creator.email],
+                subject=f"[VendoraFlow] Portal Submission: {vendor.company_name}",
+                html_body=html,
+            )
+
     return {"message": "Submission received. Thank you!"}

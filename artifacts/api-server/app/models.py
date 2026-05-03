@@ -318,6 +318,18 @@ class VendorPortalToken(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
+class WebhookConfig(Base):
+    __tablename__ = "webhook_configs"
+    id = Column(Integer, primary_key=True, index=True)
+    url = Column(String, nullable=False)
+    secret = Column(String, nullable=True)
+    is_enabled = Column(Boolean, nullable=False, default=True)
+    events = Column(JSON, nullable=False, default=list)
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
 class ReportSchedule(Base):
     __tablename__ = "report_schedules"
     id = Column(Integer, primary_key=True, index=True)

@@ -13,7 +13,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import {
   Plus, Pencil, Trash2, Star, Shield, Quote,
   BarChart3, Palette, Wrench, Lock, CheckCircle2,
-  Mail, Key, ShieldCheck, RefreshCw, AlertCircle, Send
+  Mail, Key, ShieldCheck, RefreshCw, AlertCircle, Send,
+  Webhook, Copy, Eye, EyeOff,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -43,6 +44,12 @@ export default function SettingsPage() {
   const [savedTab, setSavedTab] = useState<string | null>(null);
   const [smtpTestResult, setSmtpTestResult] = useState<{ ok: boolean; msg: string } | null>(null);
   const [smtpTesting, setSmtpTesting] = useState(false);
+  const [webhooks, setWebhooks] = useState<any[]>([]);
+  const [webhookOpen, setWebhookOpen] = useState(false);
+  const [webhookForm, setWebhookForm] = useState({ url: "", secret: "", events: [] as string[] });
+  const [webhookTestResult, setWebhookTestResult] = useState<Record<number, { ok: boolean; msg: string }>>({});
+  const [webhookTesting, setWebhookTesting] = useState<number | null>(null);
+  const [showSecret, setShowSecret] = useState<number | null>(null);
   const [slaForm, setSlaForm] = useState<any>({
     name: "", vendorResponseDays: 7, opsReviewDays: 3, legalReviewDays: 5, subtaskDays: 3, isDefault: false
   });
@@ -73,6 +80,77 @@ export default function SettingsPage() {
       setSmtpForm({ smtpEnabled: s.smtpEnabled ?? false, smtpHost: s.smtpHost ?? "", smtpPort: s.smtpPort ?? 587, smtpUsername: s.smtpUsername ?? "", smtpPassword: "", smtpFromEmail: s.smtpFromEmail ?? "", smtpFromName: s.smtpFromName ?? "", smtpUseTls: s.smtpUseTls ?? true });
     }
   }, [settings]);
+
+  const fetchWebhooks = () => {
+    const token = localStorage.getItem("vendora_access");
+    fetch(`${BASE_URL}/api/settings/webhook`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => r.json()).then(data => { if (Array.isArray(data)) setWebhooks(data); })
+      .catch(() => {});
+  };
+
+  useEffect(() => { fetchWebhooks(); }, []);
+
+  const handleCreateWebhook = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const token = localStorage.getItem("vendora_access");
+    const res = await fetch(`${BASE_URL}/api/settings/webhook`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ url: webhookForm.url, secret: webhookForm.secret || undefined, events: webhookForm.events }),
+    });
+    if (res.ok) {
+      setWebhookOpen(false);
+      setWebhookForm({ url: "", secret: "", events: [] });
+      fetchWebhooks();
+    }
+  };
+
+  const handleDeleteWebhook = async (id: number) => {
+    if (!confirm("Delete this webhook?")) return;
+    const token = localStorage.getItem("vendora_access");
+    await fetch(`${BASE_URL}/api/settings/webhook/${id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
+    fetchWebhooks();
+  };
+
+  const handleToggleWebhook = async (id: number, enabled: boolean) => {
+    const token = localStorage.getItem("vendora_access");
+    await fetch(`${BASE_URL}/api/settings/webhook/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ isEnabled: enabled }),
+    });
+    fetchWebhooks();
+  };
+
+  const handleTestWebhook = async (id: number, url: string) => {
+    setWebhookTesting(id);
+    setWebhookTestResult(r => ({ ...r, [id]: { ok: false, msg: "" } }));
+    const token = localStorage.getItem("vendora_access");
+    try {
+      const res = await fetch(`${BASE_URL}/api/settings/webhook/${id}/test`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+      const data = await res.json();
+      setWebhookTestResult(r => ({ ...r, [id]: { ok: res.ok, msg: data.message ?? data.detail ?? "Unknown" } }));
+    } catch {
+      setWebhookTestResult(r => ({ ...r, [id]: { ok: false, msg: "Request failed" } }));
+    }
+    setWebhookTesting(null);
+  };
+
+  const WEBHOOK_EVENTS = [
+    { value: "portal_submission", label: "Portal Submission" },
+    { value: "doc_expiry", label: "Document Expiry" },
+    { value: "vendor_approved", label: "Vendor Approved" },
+    { value: "vendor_rejected", label: "Vendor Rejected" },
+    { value: "task_approved", label: "Task Approved" },
+    { value: "task_rejected", label: "Task Rejected" },
+  ];
+
+  const toggleWebhookEvent = (val: string) => {
+    setWebhookForm(f => ({
+      ...f,
+      events: f.events.includes(val) ? f.events.filter(e => e !== val) : [...f.events, val],
+    }));
+  };
 
   // Load roles
   const fetchRoles = () => {
@@ -204,6 +282,7 @@ export default function SettingsPage() {
             <TabsTrigger value="powerbi" className="gap-1.5"><BarChart3 className="w-3.5 h-3.5" />Power BI</TabsTrigger>
             <TabsTrigger value="email" className="gap-1.5"><Mail className="w-3.5 h-3.5" />Email</TabsTrigger>
             <TabsTrigger value="roles" className="gap-1.5"><ShieldCheck className="w-3.5 h-3.5" />Roles ({roles.length})</TabsTrigger>
+            <TabsTrigger value="webhooks" className="gap-1.5"><Webhook className="w-3.5 h-3.5" />Webhooks</TabsTrigger>
             <TabsTrigger value="sla" className="gap-1.5"><Lock className="w-3.5 h-3.5" />SLA ({slaList.length})</TabsTrigger>
           </TabsList>
 
@@ -490,6 +569,80 @@ export default function SettingsPage() {
             </div>
           </TabsContent>
 
+          {/* ─── WEBHOOKS ─── */}
+          <TabsContent value="webhooks" className="mt-4 max-w-2xl">
+            <Card className="border-border">
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2"><Webhook className="w-4 h-4 text-primary" /><CardTitle className="text-sm">Webhook Endpoints</CardTitle></div>
+                  <Button size="sm" className="gap-1.5" onClick={() => setWebhookOpen(true)}><Plus className="w-3.5 h-3.5" />Add Webhook</Button>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">VendoraFlow will POST a JSON payload to your endpoint on the selected events. Optionally sign requests with HMAC-SHA256.</p>
+              </CardHeader>
+              <CardContent className="space-y-3 pt-0">
+                {webhooks.length === 0 ? (
+                  <div className="border-2 border-dashed border-border rounded-lg flex flex-col items-center justify-center py-10 text-muted-foreground">
+                    <Webhook className="w-8 h-8 opacity-30 mb-2" />
+                    <p className="text-sm font-medium">No webhooks configured</p>
+                    <p className="text-xs mt-1">Add an endpoint to start receiving real-time events</p>
+                  </div>
+                ) : webhooks.map((wh: any) => (
+                  <div key={wh.id} className="border border-border rounded-lg p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className={cn("inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded font-medium", wh.isEnabled ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/25" : "bg-rose-500/10 text-rose-400 border border-rose-500/25")}>
+                            {wh.isEnabled ? "Active" : "Disabled"}
+                          </span>
+                          <code className="text-xs text-muted-foreground font-mono truncate">{wh.url}</code>
+                        </div>
+                        {wh.events?.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {wh.events.map((ev: string) => (
+                              <span key={ev} className="text-[10px] bg-primary/10 text-primary border border-primary/20 px-1.5 py-0.5 rounded">{ev.replace(/_/g, " ")}</span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <label className="relative inline-flex items-center cursor-pointer">
+                          <input type="checkbox" className="sr-only peer" checked={wh.isEnabled} onChange={e => handleToggleWebhook(wh.id, e.target.checked)} />
+                          <div className="w-8 h-4 bg-border rounded-full peer peer-checked:after:translate-x-4 after:content-[''] after:absolute after:top-0 after:left-0 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary" />
+                        </label>
+                        <button onClick={() => handleTestWebhook(wh.id, wh.url)} disabled={webhookTesting === wh.id} className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground disabled:opacity-50">
+                          {webhookTesting === wh.id ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                        </button>
+                        <button onClick={() => handleDeleteWebhook(wh.id)} className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-destructive">
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                    {webhookTestResult[wh.id]?.msg && (
+                      <div className={cn("flex items-center gap-2 text-xs p-2 rounded", webhookTestResult[wh.id].ok ? "bg-emerald-500/10 text-emerald-400" : "bg-rose-500/10 text-rose-400")}>
+                        {webhookTestResult[wh.id].ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
+                        {webhookTestResult[wh.id].msg}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            <div className="mt-4 p-4 bg-muted/20 border border-border rounded-lg max-w-2xl">
+              <p className="text-xs font-semibold text-muted-foreground mb-2">Sample payload structure</p>
+              <pre className="text-[11px] text-muted-foreground font-mono whitespace-pre-wrap">{`{
+  "event": "portal_submission",
+  "timestamp": "2025-01-15T12:34:56Z",
+  "data": {
+    "vendorId": 42,
+    "vendorName": "TechCorp Solutions",
+    "contactPerson": "Rajesh Kumar",
+    "email": "rajesh@techcorp.com"
+  }
+}`}</pre>
+            </div>
+          </TabsContent>
+
           {/* ─── SLA ─── */}
           <TabsContent value="sla" className="mt-4">
             <div className="space-y-3 max-w-2xl">
@@ -534,6 +687,41 @@ export default function SettingsPage() {
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setSlaOpen(false)}>Cancel</Button>
               <Button type="submit">{editingSla ? "Update" : "Create"}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Webhook Dialog */}
+      <Dialog open={webhookOpen} onOpenChange={setWebhookOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><Webhook className="w-4 h-4 text-primary" />Add Webhook Endpoint</DialogTitle></DialogHeader>
+          <form onSubmit={handleCreateWebhook} className="space-y-4 pt-1">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Endpoint URL *</Label>
+              <Input value={webhookForm.url} onChange={e => setWebhookForm(f => ({ ...f, url: e.target.value }))} placeholder="https://your-app.com/webhook" required type="url" />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Secret (optional)</Label>
+              <Input value={webhookForm.secret} onChange={e => setWebhookForm(f => ({ ...f, secret: e.target.value }))} placeholder="Used to sign requests with HMAC-SHA256" />
+              <p className="text-[10px] text-muted-foreground">We'll set <code className="font-mono">X-Vendora-Signature: sha256=...</code> on each request.</p>
+            </div>
+            <div className="space-y-2">
+              <Label className="text-xs">Events to subscribe</Label>
+              <div className="grid grid-cols-2 gap-2">
+                {WEBHOOK_EVENTS.map(ev => (
+                  <label key={ev.value} className="flex items-center gap-2 cursor-pointer group">
+                    <input type="checkbox" className="w-3.5 h-3.5 accent-primary"
+                      checked={webhookForm.events.includes(ev.value)}
+                      onChange={() => toggleWebhookEvent(ev.value)} />
+                    <span className="text-xs">{ev.label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setWebhookOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={!webhookForm.url || webhookForm.events.length === 0}>Create Webhook</Button>
             </DialogFooter>
           </form>
         </DialogContent>

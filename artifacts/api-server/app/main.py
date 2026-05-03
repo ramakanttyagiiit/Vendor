@@ -167,8 +167,20 @@ def start_scheduler():
             finally:
                 db.close()
 
+        from .routers.notifications import run_expiry_checks
+
+        def expiry_job():
+            db = Session(bind=engine)
+            try:
+                run_expiry_checks(db)
+            except Exception as e:
+                logger.error(f"Expiry check job error: {e}")
+            finally:
+                db.close()
+
         scheduler.add_job(job, "interval", hours=1, id="report_schedules")
         scheduler.add_job(escalation_job, "interval", minutes=30, id="escalation_checks")
+        scheduler.add_job(expiry_job, "interval", hours=24, id="expiry_checks")
         scheduler.start()
         logger.info("Report scheduler started")
         return scheduler
