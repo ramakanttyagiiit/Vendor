@@ -932,6 +932,9 @@ export default function ReportsPage() {
                               <div className="flex items-center gap-2 flex-wrap">
                                 <p className="font-semibold text-sm">{s.name}</p>
                                 <Badge variant="outline" className={cn("text-[10px]", freqCfg.color)}>{freqCfg.label}</Badge>
+                                <Badge variant="outline" className="text-[10px] text-primary bg-primary/10 border-primary/20">
+                                  Manual run available
+                                </Badge>
                                 {s.frequency === "weekly" && s.dayOfWeek != null && (
                                   <span className="text-[10px] text-muted-foreground">every {DOW_LABELS[s.dayOfWeek]}</span>
                                 )}
@@ -1013,7 +1016,7 @@ export default function ReportsPage() {
                                 onClick={() => handleRunNow(s.id)}
                                 disabled={isRunning}
                                 className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-primary transition-colors"
-                                title="Run now (send report immediately)"
+                                title="Run now and send report immediately"
                               >
                                 {isRunning ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
                               </button>

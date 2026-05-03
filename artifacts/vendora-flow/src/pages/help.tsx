@@ -314,7 +314,7 @@ const SECTIONS = [
           "Set name, frequency (Daily / Weekly / Quarterly), day of week or month, and select report types (Vendors, Tasks, Audit Logs).",
           "Add one or more recipient email addresses.",
           `Click "Create Schedule". Reports will be generated and emailed automatically at the configured time.`,
-          `Use "Run Now" to trigger a report immediately for testing.`,
+          `Use the play icon on a schedule card to trigger a report immediately when you need an on-demand run.`,
         ],
       },
       {

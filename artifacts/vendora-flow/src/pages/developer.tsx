@@ -474,7 +474,7 @@ const ROUTERS = [
   { path: "/dashboard",         desc: "Summary, task trends, SLA compliance, dept stats, vendor stats, recent activity, onboarding progress" },
   { path: "/analytics",         desc: "Vendor funnel, task velocity, SLA trend, dept performance, risk overview, summary" },
   { path: "/reports",           desc: "CSV/XLS export for vendors/tasks/audit, configurable chart visibility, report schedules, Power BI embed" },
-  { path: "/report-schedules",  desc: "Automated report schedule CRUD, run-now, next-run calculation" },
+  { path: "/report-schedules",  desc: "Automated report schedule CRUD, manual run-now, next-run calculation" },
   { path: "/roles",             desc: "Role CRUD, permissions GET/PUT per role" },
   { path: "/escalation",        desc: "Escalation matrix + level CRUD, manual trigger" },
   { path: "/assignment-rules",  desc: "Auto-assignment rule CRUD, enable/disable, test-match" },
