@@ -14,6 +14,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import {
   ArrowLeft, CheckCircle2, XCircle, Send, MessageSquare, Trash2,
   Clock, AlertTriangle, ChevronRight, User, ClipboardList, CheckCheck,
+  History, PlusCircle, UploadCloud, CornerUpLeft, Lock, PenLine, Activity,
+  ShieldCheck, BellRing,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/lib/auth";
@@ -102,6 +104,24 @@ const REJECT_LABELS: Record<string, string> = {
 };
 
 const APPROVABLE = ["pending_ops", "ops_review", "legal_review"];
+
+type AuditActionConfig = { Icon: React.ElementType; color: string; bg: string; label: string };
+const AUDIT_ACTION_CONFIG: Record<string, AuditActionConfig> = {
+  created:                  { Icon: PlusCircle,    color: "text-indigo-400",  bg: "bg-indigo-500/20",  label: "Created"           },
+  submitted:                { Icon: UploadCloud,   color: "text-cyan-400",    bg: "bg-cyan-500/20",    label: "Submitted"         },
+  approved_pending_ops:     { Icon: CheckCircle2,  color: "text-emerald-400", bg: "bg-emerald-500/20", label: "Approved → Ops"    },
+  approved_ops_review:      { Icon: CheckCircle2,  color: "text-emerald-400", bg: "bg-emerald-500/20", label: "Approved → Legal"  },
+  approved_legal_review:    { Icon: ShieldCheck,   color: "text-emerald-400", bg: "bg-emerald-500/20", label: "Fully Approved"    },
+  rejected_to_vendor:       { Icon: CornerUpLeft,  color: "text-amber-400",   bg: "bg-amber-500/20",   label: "Sent Back"         },
+  rejected:                 { Icon: XCircle,       color: "text-red-400",     bg: "bg-red-500/20",     label: "Rejected"          },
+  closed:                   { Icon: Lock,          color: "text-slate-400",   bg: "bg-slate-500/20",   label: "Closed"            },
+  auto_closed:              { Icon: Lock,          color: "text-slate-400",   bg: "bg-slate-500/20",   label: "Auto-Closed"       },
+  updated:                  { Icon: PenLine,       color: "text-purple-400",  bg: "bg-purple-500/20",  label: "Updated"           },
+  subtask_created:          { Icon: PlusCircle,    color: "text-violet-400",  bg: "bg-violet-500/20",  label: "Subtask Created"   },
+  sla_warning:              { Icon: BellRing,      color: "text-amber-400",   bg: "bg-amber-500/20",   label: "SLA Warning"       },
+  sla_breach:               { Icon: AlertTriangle, color: "text-red-400",     bg: "bg-red-500/20",     label: "SLA Breached"      },
+  default:                  { Icon: Activity,      color: "text-slate-400",   bg: "bg-slate-500/20",   label: "Event"             },
+};
 
 export default function TaskDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -329,7 +349,10 @@ export default function TaskDetailPage() {
               <MessageSquare className="w-3 h-3 mr-1" />
               Comments ({(comments as any[])?.length ?? 0})
             </TabsTrigger>
-            <TabsTrigger value="audit">Audit Log</TabsTrigger>
+            <TabsTrigger value="audit">
+              <History className="w-3 h-3 mr-1" />
+              Audit Log ({(auditLogs as any[])?.length ?? 0})
+            </TabsTrigger>
           </TabsList>
 
           {/* Questionnaire / Form Data Tab */}
@@ -486,19 +509,64 @@ export default function TaskDetailPage() {
 
           {/* Audit Log Tab */}
           <TabsContent value="audit" className="mt-3">
-            <div className="space-y-1 max-h-72 overflow-y-auto">
-              {((auditLogs as any[]) ?? []).length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-6">No audit logs yet</p>
-              ) : ((auditLogs as any[]) ?? []).map((l: any) => (
-                <div key={l.id} className="flex items-start gap-3 px-2 py-1.5 rounded hover:bg-muted/20">
-                  <div className="w-1.5 h-1.5 rounded-full bg-primary mt-1.5 shrink-0" />
-                  <div>
-                    <p className="text-xs text-foreground">{l.description}</p>
-                    <p className="text-[10px] text-muted-foreground">{l.userName ?? "System"} · {new Date(l.createdAt).toLocaleString()}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
+            {((auditLogs as any[]) ?? []).length === 0 ? (
+              <div className="py-10 text-center border border-dashed border-border rounded-xl">
+                <History className="w-8 h-8 text-muted-foreground/20 mx-auto mb-3" />
+                <p className="text-sm text-muted-foreground">No audit events recorded yet</p>
+              </div>
+            ) : (
+              <div className="relative pl-7 max-h-[440px] overflow-y-auto pr-1 space-y-0">
+                <div className="absolute left-[13px] top-3 bottom-3 w-px bg-border/60" />
+                {((auditLogs as any[]) ?? []).map((l: any) => {
+                  const cfg: AuditActionConfig = AUDIT_ACTION_CONFIG[l.action as string] ?? AUDIT_ACTION_CONFIG.default;
+                  const IconComp = cfg.Icon;
+                  return (
+                    <div key={l.id} className="relative flex gap-3 pb-3 last:pb-0">
+                      <div className={cn(
+                        "absolute left-[-20px] w-6 h-6 rounded-full flex items-center justify-center shrink-0 z-10 border-2 border-background",
+                        cfg.bg,
+                      )}>
+                        <IconComp className={cn("w-3 h-3", cfg.color)} />
+                      </div>
+                      <div className="flex-1 min-w-0 bg-muted/20 rounded-lg px-3 py-2.5 hover:bg-muted/30 transition-colors">
+                        <div className="flex items-start justify-between gap-2 mb-1">
+                          <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                            <span className={cn("text-[10px] font-bold uppercase tracking-wider", cfg.color)}>
+                              {cfg.label}
+                            </span>
+                            {l.userName ? (
+                              <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                                <span className={cn(
+                                  "w-4 h-4 rounded-full flex items-center justify-center text-[8px] font-bold shrink-0",
+                                  cfg.bg, cfg.color,
+                                )}>
+                                  {(l.userName as string).charAt(0).toUpperCase()}
+                                </span>
+                                {l.userName}
+                                {l.userRole && (
+                                  <span className="text-muted-foreground/50">
+                                    · {(l.userRole as string).replace(/_/g, " ")}
+                                  </span>
+                                )}
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-muted-foreground/50 italic">System</span>
+                            )}
+                          </div>
+                          <span
+                            className="text-[10px] text-muted-foreground/50 shrink-0 cursor-default whitespace-nowrap"
+                            title={new Date(l.createdAt as string).toLocaleString()}
+                          >
+                            {relativeTime(l.createdAt as string)}
+                          </span>
+                        </div>
+                        <p className="text-xs text-foreground/75 leading-relaxed">{l.description}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </TabsContent>
         </Tabs>
       </div>

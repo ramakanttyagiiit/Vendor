@@ -36,7 +36,7 @@ All pages built with shadcn/ui components, indigo/cyan/slate color theme:
 - `/vendors/:id` — Vendor detail with approval workflow progress bar, documents, performance
 - `/tasks` — Task list with priority indicators, SLA breach alerts, due date warnings
 - `/tasks/new` — Create task with vendor multi-select, form template, SLA config
-- `/tasks/:id` — Task detail with comments, subtasks, audit trail, approve/reject actions
+- `/tasks/:id` — Task detail with comments, subtasks, colour-coded timeline audit trail (icon per action type), approve/reject actions
 - `/forms` — Form template grid with publish status
 - `/forms/:id` — Form builder with OCR "Extract from Doc" panel (PDF/image/txt → auto-detect fields)
 - `/escalation` — Escalation Matrix builder (multi-level time-based chains, enable/disable)

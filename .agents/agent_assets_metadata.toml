@@ -1,0 +1,14 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "Dji0t61Spc5HoLpQ3o4-A"
+uri = "file://docs/user-manual.md"
+type = "text"
+title = "VendoraFlow — User Manual"
+
+[[outputs]]
+id = "rWoHbwErWRyUJIs2A0KXY"
+uri = "file://docs/developer-guide.md"
+type = "text"
+title = "VendoraFlow — Developer Guide"
