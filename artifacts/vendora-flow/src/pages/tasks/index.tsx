@@ -20,17 +20,17 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 const PRIORITY_COLORS: Record<string, string> = {
-  low: "text-slate-500",
-  medium: "text-amber-500",
-  high: "text-orange-500",
-  critical: "text-red-600",
+  low: "text-white/35",
+  medium: "text-amber-400",
+  high: "text-orange-400",
+  critical: "text-red-400",
 };
 
 const PRIORITY_DOT: Record<string, string> = {
-  low: "bg-slate-400",
+  low: "bg-white/25",
   medium: "bg-amber-400",
-  high: "bg-orange-500",
-  critical: "bg-red-600",
+  high: "bg-orange-400",
+  critical: "bg-red-400",
 };
 
 export default function TasksPage() {
