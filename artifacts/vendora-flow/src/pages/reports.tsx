@@ -14,9 +14,24 @@ import {
   Download, BarChart3, Building2, ClipboardList, Shield,
   AlertTriangle, Clock, ExternalLink, FileSpreadsheet,
   CalendarClock, Plus, Pencil, Trash2, Play, CheckCircle2,
-  Mail, RefreshCw
+  Mail, RefreshCw, PauseCircle, PlayCircle, MailWarning,
+  Timer, Loader2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+function relativeTime(dt: string | null | undefined): string {
+  if (!dt) return "—";
+  const diff = new Date(dt).getTime() - Date.now();
+  const abs = Math.abs(diff);
+  const mins = Math.floor(abs / 60000);
+  const hours = Math.floor(abs / 3600000);
+  const days = Math.floor(abs / 86400000);
+  const past = diff < 0;
+  if (days > 0) return past ? `${days}d ago` : `in ${days}d`;
+  if (hours > 0) return past ? `${hours}h ago` : `in ${hours}h`;
+  if (mins > 0) return past ? `${mins}m ago` : `in ${mins}m`;
+  return past ? "just now" : "soon";
+}
 
 const BASE_URL = import.meta.env.BASE_URL?.replace(/\/$/, "") ?? "";
 
@@ -81,6 +96,7 @@ export default function ReportsPage() {
   const [schedForm, setSchedForm] = useState<any>(DEFAULT_SCHED_FORM);
   const [runningId, setRunningId] = useState<number | null>(null);
   const [runResult, setRunResult] = useState<{ id: number; msg: string } | null>(null);
+  const [togglingId, setTogglingId] = useState<number | null>(null);
 
   const { data: vendorsData } = useListVendors({ page: 1, limit: 200 } as any, { query: {} as any });
   const { data: tasksData } = useListTasks({ page: 1, limit: 200 } as any, { query: {} as any });
@@ -188,7 +204,19 @@ export default function ReportsPage() {
     setRunResult({ id, msg: data.message ?? "Done" });
     setRunningId(null);
     fetchSchedules();
-    setTimeout(() => setRunResult(null), 4000);
+    setTimeout(() => setRunResult(null), 5000);
+  };
+
+  const handleToggleActive = async (s: any) => {
+    setTogglingId(s.id);
+    const token = localStorage.getItem("vendora_access");
+    await fetch(`${BASE_URL}/api/report-schedules/${s.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ isActive: !s.isActive }),
+    });
+    setTogglingId(null);
+    fetchSchedules();
   };
 
   const toggleReportType = (val: string) => {
@@ -385,26 +413,60 @@ export default function ReportsPage() {
           {/* SCHEDULES TAB */}
           <TabsContent value="schedules" className="mt-4">
             <div className="space-y-4">
+              {/* SMTP warning */}
+              {!(settings as any)?.smtpHost && (
+                <div className="flex items-start gap-3 p-3.5 rounded-lg border border-amber-500/25 bg-amber-500/8">
+                  <MailWarning className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-xs font-semibold text-amber-400">SMTP not configured</p>
+                    <p className="text-xs text-amber-400/70 mt-0.5">
+                      Schedules will generate reports but cannot send emails until SMTP is set up.
+                      Go to <strong>Settings → Email</strong> to configure.
+                    </p>
+                  </div>
+                </div>
+              )}
+              {(settings as any)?.smtpHost && (
+                <div className="flex items-center gap-2 p-3 rounded-lg border border-emerald-500/20 bg-emerald-500/8">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <p className="text-xs text-emerald-400">
+                    Email delivery active via <strong>{(settings as any).smtpHost}</strong>
+                    {(settings as any).smtpFrom ? ` · from ${(settings as any).smtpFrom}` : ""}
+                  </p>
+                </div>
+              )}
+
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium">Automated Report Schedules</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Reports are generated and emailed automatically. Requires SMTP to be configured in Settings → Email.</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    CSV reports are generated and emailed on your chosen cadence. The scheduler checks every hour.
+                  </p>
                 </div>
-                <Button size="sm" className="gap-1.5" onClick={openCreateSched}>
-                  <Plus className="w-3.5 h-3.5" /> New Schedule
-                </Button>
+                <div className="flex items-center gap-2">
+                  <button onClick={fetchSchedules} className="p-1.5 rounded hover:bg-muted text-muted-foreground" title="Refresh">
+                    <RefreshCw className={cn("w-3.5 h-3.5", schedLoading && "animate-spin")} />
+                  </button>
+                  <Button size="sm" className="gap-1.5" onClick={openCreateSched}>
+                    <Plus className="w-3.5 h-3.5" /> New Schedule
+                  </Button>
+                </div>
               </div>
 
-              {schedLoading ? (
+              {schedLoading && schedules.length === 0 ? (
                 <div className="flex items-center justify-center h-32 text-muted-foreground text-sm gap-2">
-                  <RefreshCw className="w-4 h-4 animate-spin" /> Loading schedules...
+                  <Loader2 className="w-4 h-4 animate-spin" /> Loading schedules...
                 </div>
               ) : schedules.length === 0 ? (
-                <div className="border-2 border-dashed border-border rounded-lg p-10 text-center">
-                  <CalendarClock className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3" />
+                <div className="border-2 border-dashed border-border rounded-xl p-12 text-center">
+                  <div className="w-14 h-14 bg-muted/30 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <CalendarClock className="w-7 h-7 text-muted-foreground/40" />
+                  </div>
                   <p className="text-sm font-medium text-muted-foreground">No schedules yet</p>
-                  <p className="text-xs text-muted-foreground mt-1">Create a schedule to automatically email reports to your team</p>
-                  <Button size="sm" variant="outline" className="mt-4 gap-1.5" onClick={openCreateSched}>
+                  <p className="text-xs text-muted-foreground/60 mt-1 mb-4">
+                    Automate vendor, task, and audit reports to be emailed to your team on a set cadence
+                  </p>
+                  <Button size="sm" className="gap-1.5" onClick={openCreateSched}>
                     <Plus className="w-3.5 h-3.5" /> Create First Schedule
                   </Button>
                 </div>
@@ -413,43 +475,106 @@ export default function ReportsPage() {
                   {schedules.map(s => {
                     const freqCfg = FREQ_LABELS[s.frequency] ?? { label: s.frequency, color: "text-white/45 bg-white/[0.07] border-white/[0.12]" };
                     const isRunning = runningId === s.id;
+                    const isToggling = togglingId === s.id;
                     const result = runResult?.id === s.id ? runResult : null;
+                    const nextRelative = s.nextRunAt ? relativeTime(s.nextRunAt) : null;
+                    const lastRelative = s.lastRunAt ? relativeTime(s.lastRunAt) : null;
+
                     return (
-                      <Card key={s.id} className="border-border">
-                        <CardContent className="px-4 py-3">
+                      <Card key={s.id} className={cn("border-border transition-opacity", !s.isActive && "opacity-60")}>
+                        <CardContent className="px-4 py-3.5">
                           <div className="flex items-start justify-between gap-4">
+                            {/* Left: info */}
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <p className="font-medium text-sm">{s.name}</p>
+                                <p className="font-semibold text-sm">{s.name}</p>
                                 <Badge variant="outline" className={cn("text-[10px]", freqCfg.color)}>{freqCfg.label}</Badge>
-                                {!s.isActive && <Badge variant="outline" className="text-[10px] text-white/35">Paused</Badge>}
+                                {s.frequency === "weekly" && s.dayOfWeek != null && (
+                                  <span className="text-[10px] text-muted-foreground">every {DOW_LABELS[s.dayOfWeek]}</span>
+                                )}
+                                {!s.isActive && (
+                                  <Badge variant="outline" className="text-[10px] text-amber-400 bg-amber-500/10 border-amber-500/25">
+                                    Paused
+                                  </Badge>
+                                )}
                               </div>
-                              <div className="flex flex-wrap gap-1 mt-1.5">
+
+                              {/* Report type pills */}
+                              <div className="flex flex-wrap gap-1 mt-2">
                                 {(s.reportTypes || []).map((t: string) => {
                                   const opt = REPORT_TYPE_OPTIONS.find(o => o.value === t);
-                                  return <span key={t} className={cn("text-[10px] px-1.5 py-0.5 rounded border", opt?.color ?? "text-white/45 bg-white/[0.07] border-white/[0.12]")}>{opt?.label ?? t}</span>;
+                                  return (
+                                    <span key={t} className={cn("text-[10px] px-1.5 py-0.5 rounded border font-medium", opt?.color ?? "text-white/45 bg-white/[0.07] border-white/[0.12]")}>
+                                      {opt?.label ?? t}
+                                    </span>
+                                  );
                                 })}
                               </div>
-                              <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                                <span className="flex items-center gap-1"><Mail className="w-3 h-3" />{(s.recipients || []).join(", ")}</span>
-                                {s.nextRunAt && <span className="flex items-center gap-1"><Clock className="w-3 h-3" />Next: {new Date(s.nextRunAt).toLocaleDateString()}</span>}
-                                {s.lastRunAt && <span className="flex items-center gap-1"><CheckCircle2 className="w-3 h-3 text-emerald-500" />Last: {new Date(s.lastRunAt).toLocaleString()}</span>}
+
+                              {/* Meta row */}
+                              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                                <span className="flex items-center gap-1.5">
+                                  <Mail className="w-3 h-3 shrink-0" />
+                                  <span className="truncate max-w-64">{(s.recipients || []).join(", ")}</span>
+                                </span>
+                                {s.isActive && nextRelative && (
+                                  <span className="flex items-center gap-1.5">
+                                    <Timer className="w-3 h-3 shrink-0" />
+                                    Next run {nextRelative}
+                                    <span className="text-muted-foreground/50">
+                                      ({new Date(s.nextRunAt).toLocaleDateString()})
+                                    </span>
+                                  </span>
+                                )}
+                                {lastRelative && (
+                                  <span className="flex items-center gap-1.5">
+                                    <CheckCircle2 className="w-3 h-3 text-emerald-500 shrink-0" />
+                                    Last ran {lastRelative}
+                                  </span>
+                                )}
                               </div>
+
+                              {/* Run result toast */}
                               {result && (
-                                <p className="text-xs text-emerald-400 mt-1 flex items-center gap-1">
-                                  <CheckCircle2 className="w-3 h-3" />{result.msg}
+                                <p className="text-xs text-emerald-400 mt-2 flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1.5 rounded-lg">
+                                  <CheckCircle2 className="w-3 h-3 shrink-0" />
+                                  {result.msg}
                                 </p>
                               )}
                             </div>
-                            <div className="flex gap-1.5 shrink-0">
+
+                            {/* Right: actions */}
+                            <div className="flex items-center gap-1 shrink-0">
+                              {/* Pause / Resume */}
+                              <button
+                                onClick={() => handleToggleActive(s)}
+                                disabled={isToggling}
+                                className={cn(
+                                  "p-1.5 rounded hover:bg-muted transition-colors",
+                                  s.isActive
+                                    ? "text-emerald-400 hover:text-amber-400"
+                                    : "text-amber-400 hover:text-emerald-400"
+                                )}
+                                title={s.isActive ? "Pause schedule" : "Resume schedule"}
+                              >
+                                {isToggling
+                                  ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  : s.isActive
+                                    ? <PauseCircle className="w-3.5 h-3.5" />
+                                    : <PlayCircle className="w-3.5 h-3.5" />
+                                }
+                              </button>
+
+                              {/* Run now */}
                               <button
                                 onClick={() => handleRunNow(s.id)}
                                 disabled={isRunning}
-                                className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-primary"
-                                title="Run now"
+                                className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-primary transition-colors"
+                                title="Run now (send report immediately)"
                               >
                                 {isRunning ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
                               </button>
+
                               <button onClick={() => openEditSched(s)} className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground" title="Edit">
                                 <Pencil className="w-3.5 h-3.5" />
                               </button>
@@ -464,6 +589,12 @@ export default function ReportsPage() {
                   })}
                 </div>
               )}
+
+              {/* Info footer */}
+              <div className="text-xs text-muted-foreground/50 flex items-center gap-1.5 pt-1">
+                <Clock className="w-3 h-3 shrink-0" />
+                The scheduler runs every hour — daily reports deliver at 6 AM UTC.
+              </div>
             </div>
           </TabsContent>
 
