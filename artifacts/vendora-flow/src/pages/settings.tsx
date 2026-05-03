@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Layout, PageHeader } from "@/components/layout";
+import { applyBrandingColors } from "@/lib/theme";
 import {
   useGetSettings, useUpdateSettings,
   useListSlaConfigs, useCreateSlaConfig, useUpdateSlaConfig, useDeleteSlaConfig
@@ -204,6 +205,9 @@ export default function SettingsPage() {
     const clean: any = {};
     Object.entries(data).forEach(([k, v]) => { if (v !== "") clean[k] = v; });
     await updateSettings.mutateAsync({ data: clean });
+    if (tab === "app") {
+      applyBrandingColors(data.primaryColor, data.accentColor);
+    }
     refetchSettings();
     setSavedTab(tab);
     setTimeout(() => setSavedTab(null), 2500);

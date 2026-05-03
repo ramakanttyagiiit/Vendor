@@ -25,6 +25,7 @@ import EscalationPage from "@/pages/escalation";
 import AssignmentRulesPage from "@/pages/assignment-rules";
 import WorkflowTemplatesPage from "@/pages/workflow-templates";
 import AnalyticsPage from "@/pages/analytics";
+import HelpPage from "@/pages/help";
 import VendorPortalPage from "@/pages/vendor-portal/[token]";
 import NotFound from "@/pages/not-found";
 
@@ -114,6 +115,10 @@ function Router() {
 
       <Route path="/analytics">
         <RequireAuth><AnalyticsPage /></RequireAuth>
+      </Route>
+
+      <Route path="/help">
+        <RequireAuth><HelpPage /></RequireAuth>
       </Route>
 
       <Route path="/vendor-portal/:token" component={VendorPortalPage} />

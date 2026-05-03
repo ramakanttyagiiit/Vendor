@@ -114,6 +114,65 @@ def vendor_risk_overview(current_user=Depends(get_current_user), db: Session = D
     return {"low": low, "medium": medium, "high": high, "total": len(vendors)}
 
 
+@router.get("/summary")
+def analytics_summary(current_user=Depends(get_current_user), db: Session = Depends(get_db)):
+    from datetime import datetime, timezone, timedelta
+
+    total_vendors = db.query(models.Vendor).count()
+    approved_vendors = db.query(models.Vendor).filter(models.Vendor.approval_status == "approved").count()
+    pending_vendors = db.query(models.Vendor).filter(models.Vendor.approval_status == "pending").count()
+    rejected_vendors = db.query(models.Vendor).filter(models.Vendor.approval_status == "rejected").count()
+
+    total_tasks = db.query(models.Task).count()
+    open_tasks = db.query(models.Task).filter(models.Task.status.in_(["pending", "in_progress", "under_review"])).count()
+    completed_tasks = db.query(models.Task).filter(models.Task.status.in_(["approved", "closed"])).count()
+    sla_breached = db.query(models.Task).filter(models.Task.sla_breached == True).count()
+    overdue = db.query(models.Task).filter(
+        models.Task.due_date < datetime.now(timezone.utc),
+        ~models.Task.status.in_(["approved", "closed", "rejected"])
+    ).count()
+
+    total_users = db.query(models.User).filter(models.User.status == "active").count()
+    total_docs = db.query(models.VendorDocument).count()
+
+    now = datetime.now(timezone.utc)
+    expiring_docs = db.query(models.VendorDocument).filter(
+        models.VendorDocument.expiry_date.isnot(None),
+        models.VendorDocument.expiry_date <= now + timedelta(days=30),
+        models.VendorDocument.expiry_date >= now,
+    ).count()
+
+    category_rows = db.query(models.Vendor.category, func.count().label("cnt")).group_by(models.Vendor.category).all()
+    categories = [{"category": r.category or "uncategorized", "count": r.cnt} for r in category_rows]
+
+    status_rows = db.query(models.Task.status, func.count().label("cnt")).group_by(models.Task.status).all()
+    task_statuses = [{"status": r.status, "count": r.cnt} for r in status_rows]
+
+    priority_rows = db.query(models.Task.priority, func.count().label("cnt")).group_by(models.Task.priority).all()
+    task_priorities = [{"priority": r.priority or "medium", "count": r.cnt} for r in priority_rows]
+
+    return {
+        "vendors": {
+            "total": total_vendors,
+            "approved": approved_vendors,
+            "pending": pending_vendors,
+            "rejected": rejected_vendors,
+            "byCategory": categories,
+        },
+        "tasks": {
+            "total": total_tasks,
+            "open": open_tasks,
+            "completed": completed_tasks,
+            "slaBreached": sla_breached,
+            "overdue": overdue,
+            "byStatus": task_statuses,
+            "byPriority": task_priorities,
+        },
+        "users": {"active": total_users},
+        "documents": {"total": total_docs, "expiringSoon": expiring_docs},
+    }
+
+
 def _compute_risk_score(vendor: models.Vendor, db: Session) -> float:
     assignments = db.query(models.TaskVendorAssignment).filter(
         models.TaskVendorAssignment.vendor_id == vendor.id
