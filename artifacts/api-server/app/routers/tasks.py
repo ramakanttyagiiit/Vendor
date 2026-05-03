@@ -254,6 +254,20 @@ def create_task_comment(
     db.add(comment)
     db.commit()
     db.refresh(comment)
+    task_obj = db.query(models.Task).filter(models.Task.id == id).first()
+    if task_obj and task_obj.assignee_id and task_obj.assignee_id != current_user.id:
+        create_notification(
+            db, task_obj.assignee_id,
+            notif_type="task_comment",
+            title=f"New comment on task {task_obj.task_id}",
+            message=f"{current_user.name}: {body.content[:120]}{'...' if len(body.content) > 120 else ''}",
+            entity_type="task",
+            entity_id=id,
+        )
+        try:
+            db.commit()
+        except Exception:
+            db.rollback()
     return schemas.TaskCommentOut(
         id=comment.id, taskId=comment.task_id, userId=comment.user_id,
         userName=current_user.name, userRole=current_user.role,

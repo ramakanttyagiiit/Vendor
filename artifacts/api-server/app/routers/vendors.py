@@ -6,7 +6,7 @@ from typing import Optional
 from .. import models, schemas
 from ..auth import get_current_user
 from ..database import get_db
-from ..utils import create_audit_log, paginate, generate_vendor_id
+from ..utils import create_audit_log, paginate, generate_vendor_id, create_notification
 
 router = APIRouter(prefix="/vendors", tags=["vendors"])
 
@@ -126,6 +126,13 @@ def approve_vendor(
     create_audit_log(db, "vendor", vendor.id, f"approved_{current_step}", current_user.id, description=desc)
     db.commit()
     db.refresh(vendor)
+    stage_label = {"ops": "Ops Review", "legal": "Legal Review", "finance": "Finance Approval"}
+    next_stage = {"ops": "Legal", "legal": "Finance", "finance": "Completed"}
+    _notify_reviewers_by_role(db, vendor, current_user,
+        notif_type="vendor_approved",
+        title=f"Vendor approved: {vendor.company_name}",
+        message=f"{current_user.name} approved {vendor.company_name} at the {stage_label.get(current_step, current_step)} stage. Next: {next_stage.get(current_step, 'Done')}.",
+    )
     return _to_out(vendor)
 
 
@@ -143,7 +150,28 @@ def reject_vendor(
                      description=f"Vendor rejected: {body.reason}")
     db.commit()
     db.refresh(vendor)
+    _notify_reviewers_by_role(db, vendor, current_user,
+        notif_type="vendor_rejected",
+        title=f"Vendor rejected: {vendor.company_name}",
+        message=f"{current_user.name} rejected {vendor.company_name}. Reason: {body.reason}",
+    )
     return _to_out(vendor)
+
+
+def _notify_reviewers_by_role(db, vendor, actor, notif_type: str, title: str, message: str):
+    roles = ["super_admin", "ops_team", "legal", "finance"]
+    reviewers = db.query(models.User).filter(
+        models.User.role.in_(roles),
+        models.User.status == "active",
+        models.User.id != actor.id,
+    ).all()
+    for u in reviewers:
+        create_notification(db, u.id, notif_type=notif_type, title=title, message=message,
+                            entity_type="vendor", entity_id=vendor.id)
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
 
 
 @router.get("/expiring-documents", response_model=list)

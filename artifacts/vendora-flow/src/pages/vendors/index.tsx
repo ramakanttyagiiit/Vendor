@@ -11,6 +11,7 @@ import {
   CheckSquare, BookmarkPlus, Bookmark, X, ShieldAlert,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Pagination } from "@/components/pagination";
 import { useToast } from "@/hooks/use-toast";
 
 const BASE = (import.meta.env.BASE_URL ?? "").replace(/\/$/, "");
@@ -369,16 +370,13 @@ export default function VendorsPage() {
           </table>
         </div>
 
-        {/* Pagination */}
-        {meta && meta.totalPages > 1 && (
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-muted-foreground text-xs">Page {meta.page} of {meta.totalPages}</span>
-            <div className="flex gap-1">
-              <Button variant="outline" size="sm" onClick={() => setPage(p => p - 1)} disabled={page === 1}>Prev</Button>
-              <Button variant="outline" size="sm" onClick={() => setPage(p => p + 1)} disabled={page === meta.totalPages}>Next</Button>
-            </div>
-          </div>
-        )}
+        <Pagination
+          currentPage={page}
+          totalPages={meta?.totalPages ?? 1}
+          onPageChange={setPage}
+          totalItems={meta?.total}
+          pageSize={20}
+        />
       </div>
     </Layout>
   );

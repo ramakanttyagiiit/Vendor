@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Search, FileText, Trash2, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Pagination } from "@/components/pagination";
 
 export default function FormsPage() {
   const [search, setSearch] = useState("");
@@ -107,6 +108,14 @@ export default function FormsPage() {
             ))}
           </div>
         )}
+
+        <Pagination
+          currentPage={page}
+          totalPages={meta?.totalPages ?? 1}
+          onPageChange={setPage}
+          totalItems={meta?.total}
+          pageSize={20}
+        />
       </div>
     </Layout>
   );
