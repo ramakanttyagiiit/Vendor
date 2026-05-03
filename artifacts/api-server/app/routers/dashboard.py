@@ -144,6 +144,47 @@ def get_recent_activity(
     ) for l in logs]
 
 
+@router.get("/onboarding-progress")
+def get_onboarding_progress(current_user=Depends(get_current_user), db: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc)
+    vendors = (
+        db.query(models.Vendor)
+        .filter(models.Vendor.approval_status.in_(["pending", "ops_review", "legal_review"]))
+        .order_by(models.Vendor.created_at.asc())
+        .limit(12)
+        .all()
+    )
+    STEP_PROGRESS = {"ops": 15, "legal": 45, "finance": 75, "completed": 100}
+    STEP_LABEL = {
+        "ops": "Ops Review",
+        "legal": "Legal Review",
+        "finance": "Finance Review",
+        "completed": "Approved",
+    }
+    STAGE_ORDER = ["ops", "legal", "finance"]
+
+    result = []
+    for v in vendors:
+        step = v.approval_step or "ops"
+        created = v.created_at.replace(tzinfo=timezone.utc) if v.created_at else now
+        days_in_pipeline = (now - created).days
+        step_idx = STAGE_ORDER.index(step) if step in STAGE_ORDER else 0
+        result.append({
+            "id": v.id,
+            "vendorId": v.vendor_id,
+            "companyName": v.company_name,
+            "category": v.category or "new",
+            "approvalStatus": v.approval_status,
+            "approvalStep": step,
+            "currentStepLabel": STEP_LABEL.get(step, step),
+            "progressPct": STEP_PROGRESS.get(step, 15),
+            "daysInPipeline": days_in_pipeline,
+            "stepsCompleted": step_idx,
+            "totalSteps": len(STAGE_ORDER),
+        })
+    return result
+
+
 @router.get("/vendor-stats", response_model=schemas.VendorStats)
 def get_vendor_stats(current_user=Depends(get_current_user), db: Session = Depends(get_db)):
     now = datetime.now(timezone.utc)

@@ -1,17 +1,28 @@
+import { useQuery } from "@tanstack/react-query";
 import { Layout } from "@/components/layout";
 import {
   useGetDashboardSummary, useGetTaskTrends, useGetVendorStats,
   useGetSlaCompliance, useGetDepartmentTaskStats, useListTasks,
 } from "@workspace/api-client-react";
 import {
-  TrendingUp, TrendingDown, Search, Filter,
+  TrendingUp, TrendingDown, Search, Filter, CheckCircle2,
+  Clock, ChevronRight, Building2,
 } from "lucide-react";
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis,
   CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend,
 } from "recharts";
+import { Link } from "wouter";
 
+const BASE = (import.meta.env.BASE_URL ?? "").replace(/\/$/, "");
+
+async function apiFetch(path: string) {
+  const token = localStorage.getItem("vendora_access");
+  const res = await fetch(`${BASE}/api${path}`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) throw new Error("API error");
+  return res.json();
+}
 
 const PIE_COLORS = ["#3b82f6", "#06b6d4", "#10b981", "#ef4444"];
 
@@ -27,7 +38,19 @@ const PRIORITY_COLOR: Record<string, string> = {
   high: "#ef4444", medium: "#f59e0b", low: "#10b981", critical: "#f43f5e",
 };
 
-// Mini sparkline component
+const CATEGORY_STYLE: Record<string, { label: string; color: string; bg: string }> = {
+  new:       { label: "New",       color: "#3b82f6", bg: "rgba(59,130,246,0.12)" },
+  existing:  { label: "Existing",  color: "#10b981", bg: "rgba(16,185,129,0.12)" },
+  preferred: { label: "Preferred", color: "#f59e0b", bg: "rgba(245,158,11,0.12)" },
+  blacklisted:{ label: "Blacklisted", color: "#ef4444", bg: "rgba(239,68,68,0.12)" },
+};
+
+const PIPELINE_STAGES = [
+  { key: "ops",     label: "Ops Review"     },
+  { key: "legal",   label: "Legal Review"   },
+  { key: "finance", label: "Finance Review" },
+];
+
 function Spark({ data, color }: { data: number[]; color: string }) {
   if (!data.length) return null;
   const min = Math.min(...data), max = Math.max(...data), range = max - min || 1;
@@ -57,6 +80,97 @@ function Spark({ data, color }: { data: number[]; color: string }) {
   );
 }
 
+function PipelineRow({ vendor }: { vendor: any }) {
+  const cat = CATEGORY_STYLE[vendor.category] ?? CATEGORY_STYLE.new;
+  const currentIdx = PIPELINE_STAGES.findIndex(s => s.key === vendor.approvalStep);
+
+  return (
+    <Link href={`/vendors/${vendor.id}`}>
+      <div className="flex items-center gap-4 px-5 py-3 hover:bg-white/[0.03] transition-colors cursor-pointer border-b border-white/[0.04] last:border-0">
+        {/* Icon + name */}
+        <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+          style={{ background: "rgba(99,102,241,0.15)" }}>
+          <Building2 className="w-3.5 h-3.5" style={{ color: "#6366f1" }} />
+        </div>
+
+        <div className="w-36 shrink-0">
+          <p className="text-[12px] font-semibold text-white/85 truncate">{vendor.companyName}</p>
+          <p className="text-[10px] text-white/30 font-mono">{vendor.vendorId}</p>
+        </div>
+
+        <span className="shrink-0 text-[9px] font-semibold px-1.5 py-0.5 rounded-full"
+          style={{ color: cat.color, background: cat.bg }}>
+          {cat.label}
+        </span>
+
+        {/* Pipeline stepper */}
+        <div className="flex-1 flex items-center gap-0">
+          {PIPELINE_STAGES.map((stage, idx) => {
+            const done = idx < currentIdx;
+            const active = idx === currentIdx;
+            const pending = idx > currentIdx;
+            return (
+              <div key={stage.key} className="flex items-center flex-1">
+                {/* Connector line before */}
+                {idx > 0 && (
+                  <div className="flex-1 h-px mx-1" style={{
+                    background: done || active
+                      ? "linear-gradient(90deg, #6366f1, #6366f1aa)"
+                      : "rgba(255,255,255,0.07)"
+                  }} />
+                )}
+                {/* Step node */}
+                <div className="flex flex-col items-center gap-1 shrink-0">
+                  <div
+                    className="w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold transition-all"
+                    style={
+                      done   ? { background: "#6366f1", color: "#fff" }
+                    : active ? { background: "#f59e0b", color: "#fff", boxShadow: "0 0 0 3px rgba(245,158,11,0.2)" }
+                    : pending ? { background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.2)" }
+                    : {}
+                    }
+                  >
+                    {done ? <CheckCircle2 className="w-3 h-3" /> : idx + 1}
+                  </div>
+                  <span className="text-[8.5px] whitespace-nowrap"
+                    style={{ color: active ? "#f59e0b" : done ? "#6366f1" : "rgba(255,255,255,0.2)" }}>
+                    {stage.label}
+                  </span>
+                </div>
+                {/* Connector line after last */}
+                {idx === PIPELINE_STAGES.length - 1 && (
+                  <div className="flex-1 h-px mx-1" style={{
+                    background: currentIdx >= PIPELINE_STAGES.length
+                      ? "#6366f1"
+                      : "rgba(255,255,255,0.07)"
+                  }} />
+                )}
+              </div>
+            );
+          })}
+          {/* Final approved node */}
+          <div className="flex flex-col items-center gap-1 shrink-0">
+            <div className="w-5 h-5 rounded-full flex items-center justify-center text-[9px]"
+              style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.2)" }}>
+              ✓
+            </div>
+            <span className="text-[8.5px] text-white/20 whitespace-nowrap">Approved</span>
+          </div>
+        </div>
+
+        {/* Days badge */}
+        <div className="shrink-0 flex items-center gap-1 text-[10px]"
+          style={{ color: vendor.daysInPipeline > 7 ? "#ef4444" : "rgba(255,255,255,0.35)" }}>
+          <Clock className="w-3 h-3" />
+          {vendor.daysInPipeline === 0 ? "Today" : `${vendor.daysInPipeline}d`}
+        </div>
+
+        <ChevronRight className="w-3 h-3 text-white/20 shrink-0" />
+      </div>
+    </Link>
+  );
+}
+
 export default function DashboardPage() {
   const { data: summary, isLoading } = useGetDashboardSummary();
   const { data: trends } = useGetTaskTrends();
@@ -64,8 +178,12 @@ export default function DashboardPage() {
   const { data: sla } = useGetSlaCompliance();
   const { data: deptStats } = useGetDepartmentTaskStats();
   const { data: tasksData } = useListTasks({ limit: 5, sort: "due_date" } as any);
+  const { data: pipeline } = useQuery({
+    queryKey: ["dashboard-onboarding-progress"],
+    queryFn: () => apiFetch("/dashboard/onboarding-progress"),
+    refetchInterval: 60_000,
+  });
 
-  // Build sparklines from trend data (created / completed series)
   const trendItems = (trends ?? []).slice(-8);
   const createdSpark = trendItems.map((t: any) => t.created ?? 0);
   const completedSpark = trendItems.map((t: any) => t.completed ?? 0);
@@ -127,6 +245,7 @@ export default function DashboardPage() {
   }));
 
   const tasks = (tasksData as any)?.tasks ?? (tasksData as any)?.data ?? tasksData ?? [];
+  const pipelineVendors: any[] = Array.isArray(pipeline) ? pipeline : [];
 
   return (
     <Layout>
@@ -241,6 +360,59 @@ export default function DashboardPage() {
               )}
             </div>
           </div>
+        </div>
+
+        {/* ── Onboarding Pipeline Tracker ── */}
+        <div className="rounded-xl bg-[#13161f] border border-white/[0.06] overflow-hidden">
+          <div className="flex items-center justify-between px-5 py-3 border-b border-white/[0.05]">
+            <div className="flex items-center gap-2.5">
+              <p className="text-[13px] font-semibold text-white">Onboarding Pipeline</p>
+              {pipelineVendors.length > 0 && (
+                <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full"
+                  style={{ background: "rgba(99,102,241,0.2)", color: "#818cf8" }}>
+                  {pipelineVendors.length} active
+                </span>
+              )}
+            </div>
+            <Link href="/vendors">
+              <span className="text-[10px] text-blue-400 cursor-pointer hover:text-blue-300 transition-colors">
+                View all →
+              </span>
+            </Link>
+          </div>
+
+          {/* Stage legend */}
+          <div className="flex items-center gap-6 px-5 py-2 border-b border-white/[0.03] bg-white/[0.015]">
+            <div className="flex items-center gap-1.5 text-[9px] text-white/30">
+              <div className="w-3 h-3 rounded-full flex items-center justify-center" style={{ background: "#6366f1" }}>
+                <CheckCircle2 className="w-2 h-2 text-white" />
+              </div>
+              Completed step
+            </div>
+            <div className="flex items-center gap-1.5 text-[9px] text-white/30">
+              <div className="w-3 h-3 rounded-full" style={{ background: "#f59e0b", boxShadow: "0 0 0 2px rgba(245,158,11,0.25)" }} />
+              Current step
+            </div>
+            <div className="flex items-center gap-1.5 text-[9px] text-white/30">
+              <div className="w-3 h-3 rounded-full" style={{ background: "rgba(255,255,255,0.06)" }} />
+              Pending step
+            </div>
+            <div className="ml-auto flex items-center gap-1 text-[9px]" style={{ color: "#ef4444" }}>
+              <Clock className="w-2.5 h-2.5" /> 7+ days = overdue
+            </div>
+          </div>
+
+          {pipelineVendors.length === 0 ? (
+            <div className="px-5 py-10 text-center text-white/25 text-xs">
+              No vendors currently in the onboarding pipeline
+            </div>
+          ) : (
+            <div>
+              {pipelineVendors.map((v: any) => (
+                <PipelineRow key={v.id} vendor={v} />
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Tasks table + dept bar */}
