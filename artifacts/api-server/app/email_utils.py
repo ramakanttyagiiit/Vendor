@@ -118,6 +118,36 @@ def report_email_html(app_name: str, schedule_name: str, frequency: str, report_
 """
 
 
+def digest_email_html(app_name: str, user_name: str, notifications: list, frequency: str) -> str:
+    freq_label = frequency.title()
+    items_html = ""
+    for n in notifications[:20]:
+        items_html += f"""
+  <tr>
+    <td style="padding:10px 0;border-bottom:1px solid #f3f4f6;vertical-align:top;">
+      <p style="margin:0 0 2px 0;font-size:13px;font-weight:600;color:#111827;">{n.get('title','')}</p>
+      <p style="margin:0;font-size:12px;color:#6b7280;">{n.get('message','')}</p>
+    </td>
+  </tr>"""
+    if not items_html:
+        items_html = '<tr><td style="padding:16px 0;color:#6b7280;font-size:13px;text-align:center;">No new notifications since your last digest.</td></tr>'
+    count = len(notifications)
+    return f"""
+<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:520px;margin:0 auto;background:#fff;padding:32px;border-radius:12px;border:1px solid #e5e7eb;">
+  <div style="margin-bottom:24px;">
+    <h1 style="font-size:20px;font-weight:700;color:#111827;margin:0 0 4px 0;">Your {freq_label} Digest</h1>
+    <p style="color:#6b7280;font-size:13px;margin:0;">{app_name} · {count} notification{'s' if count != 1 else ''}</p>
+  </div>
+  <p style="color:#374151;font-size:14px;margin:0 0 16px 0;">Hi <strong>{user_name}</strong>, here's a summary of your recent notifications.</p>
+  <table style="width:100%;border-collapse:collapse;">{items_html}</table>
+  <hr style="border:none;border-top:1px solid #f3f4f6;margin:24px 0;" />
+  <p style="color:#9ca3af;font-size:12px;margin:0;">
+    To change your digest frequency, go to your <strong>Profile</strong> in {app_name}.
+  </p>
+</div>
+"""
+
+
 def build_csv_bytes(rows: list[list], headers: list[str]) -> bytes:
     buf = io.StringIO()
     writer = csv.writer(buf)

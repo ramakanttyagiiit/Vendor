@@ -9,7 +9,7 @@ import {
   Users, Bell, Shield, Settings, LogOut,
   UserCog, BarChart3, AlertTriangle, GitBranch, Zap,
   PanelLeftOpen, PanelLeftClose, Search, Sun, Moon,
-  LineChart, BookOpen, Code2,
+  LineChart, BookOpen, Code2, UserCircle2,
 } from "lucide-react";
 
 const NAV_ITEMS = [
@@ -183,17 +183,22 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
           {/* User row */}
           <div className={`flex items-center ${expanded ? "gap-2.5" : "justify-center"}`}>
-            <div className="flex items-center justify-center w-7 h-7 rounded-full bg-blue-500/20 text-blue-400 text-[10px] font-bold shrink-0">
-              {initials}
-            </div>
+            <Link href="/profile">
+              <div
+                className="flex items-center justify-center w-7 h-7 rounded-full bg-blue-500/20 text-blue-400 text-[10px] font-bold shrink-0 cursor-pointer hover:bg-blue-500/30 transition-colors"
+                title="My Profile"
+              >
+                {initials}
+              </div>
+            </Link>
             {expanded && (
               <>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[12px] font-medium text-white/80 truncate">{user?.name}</p>
-                  <p className="text-[10px] text-white/30 truncate capitalize">
+                <Link href="/profile" className="flex-1 min-w-0 group">
+                  <p className="text-[12px] font-medium text-white/80 truncate group-hover:text-white/100 transition-colors">{user?.name}</p>
+                  <p className="text-[10px] text-white/30 truncate capitalize group-hover:text-white/50 transition-colors">
                     {user?.role?.replace(/_/g, " ")}
                   </p>
-                </div>
+                </Link>
                 <button
                   onClick={handleLogout}
                   className="p-1 rounded hover:bg-white/[0.06] text-white/25 hover:text-white/60 transition-colors shrink-0"
@@ -204,6 +209,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </>
             )}
           </div>
+
+          {/* Profile link (collapsed sidebar) */}
+          {!expanded && (
+            <Link href="/profile">
+              <div
+                className="flex items-center justify-center w-9 h-9 rounded-lg mx-auto text-white/25 hover:text-white/60 hover:bg-white/[0.06] transition-colors cursor-pointer"
+                title="My Profile"
+              >
+                <UserCircle2 className="w-[15px] h-[15px]" />
+              </div>
+            </Link>
+          )}
         </div>
       </aside>
 

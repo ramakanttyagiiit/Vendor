@@ -69,6 +69,17 @@ class UpdateUserBody(BaseModel):
     avatarUrl: Optional[str] = None
 
 
+class DigestPreferencesOut(BaseModel):
+    digestFrequency: str
+    digestDayOfWeek: Optional[int] = None
+    digestLastSent: Optional[str] = None
+
+
+class DigestPreferencesBody(BaseModel):
+    digestFrequency: str
+    digestDayOfWeek: Optional[int] = None
+
+
 class UserListResponse(BaseModel):
     data: List[UserOut]
     meta: PaginationMeta

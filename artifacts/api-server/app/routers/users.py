@@ -12,6 +12,44 @@ from .. import email_utils
 router = APIRouter(prefix="/users", tags=["users"])
 
 
+@router.get("/me", response_model=schemas.UserOut)
+def get_me(
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    dept_map = _get_dept_map(db)
+    return _build_user_out(current_user, dept_map.get(current_user.department_id))
+
+
+@router.get("/me/preferences", response_model=schemas.DigestPreferencesOut)
+def get_my_preferences(current_user: models.User = Depends(get_current_user)):
+    return {
+        "digestFrequency": current_user.digest_frequency or "none",
+        "digestDayOfWeek": current_user.digest_day_of_week,
+        "digestLastSent": current_user.digest_last_sent.isoformat() if current_user.digest_last_sent else None,
+    }
+
+
+@router.patch("/me/preferences", response_model=schemas.DigestPreferencesOut)
+def update_my_preferences(
+    body: schemas.DigestPreferencesBody,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    current_user.digest_frequency = body.digestFrequency
+    if body.digestDayOfWeek is not None:
+        current_user.digest_day_of_week = body.digestDayOfWeek
+    elif body.digestFrequency != "weekly":
+        current_user.digest_day_of_week = None
+    db.commit()
+    db.refresh(current_user)
+    return {
+        "digestFrequency": current_user.digest_frequency or "none",
+        "digestDayOfWeek": current_user.digest_day_of_week,
+        "digestLastSent": current_user.digest_last_sent.isoformat() if current_user.digest_last_sent else None,
+    }
+
+
 @router.get("", response_model=schemas.UserListResponse)
 def list_users(
     page: int = Query(1, ge=1),

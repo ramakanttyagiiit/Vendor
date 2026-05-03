@@ -27,6 +27,7 @@ import WorkflowTemplatesPage from "@/pages/workflow-templates";
 import AnalyticsPage from "@/pages/analytics";
 import HelpPage from "@/pages/help";
 import DeveloperPage from "@/pages/developer";
+import ProfilePage from "@/pages/profile";
 import VendorPortalPage from "@/pages/vendor-portal/[token]";
 import NotFound from "@/pages/not-found";
 
@@ -124,6 +125,10 @@ function Router() {
 
       <Route path="/developer">
         <RequireAuth><DeveloperPage /></RequireAuth>
+      </Route>
+
+      <Route path="/profile">
+        <RequireAuth><ProfilePage /></RequireAuth>
       </Route>
 
       <Route path="/vendor-portal/:token" component={VendorPortalPage} />

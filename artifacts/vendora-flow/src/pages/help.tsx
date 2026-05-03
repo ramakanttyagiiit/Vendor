@@ -542,9 +542,10 @@ export default function HelpPage() {
   const [saving, setSaving] = useState(false);
   const [saveOk, setSaveOk] = useState(false);
 
-  // Edit section title
-  const [editTarget, setEditTarget] = useState<{ id: string; title: string } | null>(null);
+  // Edit section title + description
+  const [editTarget, setEditTarget] = useState<{ id: string; title: string; description: string } | null>(null);
   const [titleOverrides, setTitleOverrides] = useState<Record<string, string>>({});
+  const [descriptionOverrides, setDescriptionOverrides] = useState<Record<string, string>>({});
 
   // Add custom section
   const [addOpen, setAddOpen] = useState(false);
@@ -558,6 +559,7 @@ export default function HelpPage() {
     apiFetch("/settings/cms/help").then(d => {
       if (d?.hiddenIds) setHiddenIds(new Set(d.hiddenIds));
       if (d?.titleOverrides) setTitleOverrides(d.titleOverrides ?? {});
+      if (d?.descriptionOverrides) setDescriptionOverrides(d.descriptionOverrides ?? {});
       if (d?.customSections) setCustomSections(d.customSections ?? []);
     }).catch(() => {});
   }, []);
@@ -567,7 +569,7 @@ export default function HelpPage() {
     try {
       await apiFetch("/settings/cms/help", {
         method: "PUT",
-        body: JSON.stringify({ hiddenIds: [...hiddenIds], titleOverrides, customSections }),
+        body: JSON.stringify({ hiddenIds: [...hiddenIds], titleOverrides, descriptionOverrides, customSections }),
       });
       setSaveOk(true);
       setTimeout(() => setSaveOk(false), 2000);
@@ -604,6 +606,11 @@ export default function HelpPage() {
   const saveTitleEdit = () => {
     if (!editTarget) return;
     setTitleOverrides(t => ({ ...t, [editTarget.id]: editTarget.title }));
+    if (editTarget.description.trim()) {
+      setDescriptionOverrides(d => ({ ...d, [editTarget.id]: editTarget.description }));
+    } else {
+      setDescriptionOverrides(d => { const n = { ...d }; delete n[editTarget.id]; return n; });
+    }
     setEditTarget(null);
   };
 
@@ -705,7 +712,7 @@ export default function HelpPage() {
                       <button onClick={() => toggleHidden(s.id)} className="p-1 rounded hover:bg-muted text-muted-foreground" title={isHidden ? "Show" : "Hide"}>
                         {isHidden ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
                       </button>
-                      <button onClick={() => setEditTarget({ id: s.id, title: titleOverrides[s.id] ?? s.title })} className="p-1 rounded hover:bg-muted text-muted-foreground" title="Edit title">
+                      <button onClick={() => setEditTarget({ id: s.id, title: titleOverrides[s.id] ?? s.title, description: descriptionOverrides[s.id] ?? "" })} className="p-1 rounded hover:bg-muted text-muted-foreground" title="Edit title & description">
                         <Pencil className="w-3 h-3" />
                       </button>
                     </div>
@@ -768,7 +775,9 @@ export default function HelpPage() {
                 </div>
                 <div>
                   <h1 className="text-lg font-bold">{current.title}</h1>
-                  <p className="text-xs text-muted-foreground">{current.content.length} topic{current.content.length !== 1 ? "s" : ""}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {descriptionOverrides[current.id] || `${current.content.length} topic${current.content.length !== 1 ? "s" : ""}`}
+                  </p>
                 </div>
               </div>
 
@@ -809,19 +818,39 @@ export default function HelpPage() {
         </div>
       </div>
 
-      {/* Edit Section Title Modal */}
+      {/* Edit Section Title + Description Modal */}
       <Dialog open={!!editTarget} onOpenChange={() => setEditTarget(null)}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>Edit Section Title</DialogTitle></DialogHeader>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Pencil className="w-4 h-4 text-primary" /> Edit Section
+            </DialogTitle>
+          </DialogHeader>
           <div className="space-y-3 py-2">
             <div className="space-y-1.5">
-              <Label className="text-xs">Section Title</Label>
-              <Input value={editTarget?.title ?? ""} onChange={e => setEditTarget(t => t ? { ...t, title: e.target.value } : null)} placeholder="Section title..." />
+              <Label className="text-xs">Header / Title</Label>
+              <Input
+                value={editTarget?.title ?? ""}
+                onChange={e => setEditTarget(t => t ? { ...t, title: e.target.value } : null)}
+                placeholder="Section title..."
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">
+                Description <span className="text-muted-foreground font-normal">(shown below the title; leave blank to use default)</span>
+              </Label>
+              <textarea
+                value={editTarget?.description ?? ""}
+                onChange={e => setEditTarget(t => t ? { ...t, description: e.target.value } : null)}
+                placeholder="e.g. An introduction to vendor onboarding workflows…"
+                rows={3}
+                className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background resize-y outline-none focus:ring-1 focus:ring-primary"
+              />
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditTarget(null)}>Cancel</Button>
-            <Button onClick={saveTitleEdit}>Save</Button>
+            <Button onClick={saveTitleEdit}>Save Changes</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

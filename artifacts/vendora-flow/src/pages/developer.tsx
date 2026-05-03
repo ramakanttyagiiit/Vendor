@@ -686,18 +686,20 @@ export default function DeveloperPage() {
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(new Set());
   const [customSections, setCustomSections] = useState<{ id: string; title: string; body: string }[]>([]);
   const [titleOverrides, setTitleOverrides] = useState<Record<string, string>>({});
+  const [descriptionOverrides, setDescriptionOverrides] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [saveOk, setSaveOk] = useState(false);
 
   const [addOpen, setAddOpen] = useState(false);
   const [newSec, setNewSec] = useState({ title: "", body: "" });
   const [editCustom, setEditCustom] = useState<{ id: string; title: string; body: string } | null>(null);
-  const [editTarget, setEditTarget] = useState<{ id: string; title: string } | null>(null);
+  const [editTarget, setEditTarget] = useState<{ id: string; title: string; description: string } | null>(null);
 
   useEffect(() => {
     apiFetch("/settings/cms/developer").then(d => {
       if (d?.hiddenIds) setHiddenIds(new Set(d.hiddenIds));
       if (d?.titleOverrides) setTitleOverrides(d.titleOverrides ?? {});
+      if (d?.descriptionOverrides) setDescriptionOverrides(d.descriptionOverrides ?? {});
       if (d?.customSections) setCustomSections(d.customSections ?? []);
     }).catch(() => {});
   }, []);
@@ -707,7 +709,7 @@ export default function DeveloperPage() {
     try {
       await apiFetch("/settings/cms/developer", {
         method: "PUT",
-        body: JSON.stringify({ hiddenIds: [...hiddenIds], titleOverrides, customSections }),
+        body: JSON.stringify({ hiddenIds: [...hiddenIds], titleOverrides, descriptionOverrides, customSections }),
       });
       setSaveOk(true);
       setTimeout(() => setSaveOk(false), 2000);
@@ -719,6 +721,17 @@ export default function DeveloperPage() {
     // Never allow hiding api_explorer
     if (id === "api_explorer") return;
     setHiddenIds(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  };
+
+  const saveEditTarget = () => {
+    if (!editTarget) return;
+    setTitleOverrides(t => ({ ...t, [editTarget.id]: editTarget.title }));
+    if (editTarget.description.trim()) {
+      setDescriptionOverrides(d => ({ ...d, [editTarget.id]: editTarget.description }));
+    } else {
+      setDescriptionOverrides(d => { const n = { ...d }; delete n[editTarget.id]; return n; });
+    }
+    setEditTarget(null);
   };
 
   const handleAddSection = () => {
@@ -804,6 +817,13 @@ export default function DeveloperPage() {
                       <button onClick={() => toggleHidden(s.id)} className="p-1 rounded hover:bg-muted text-muted-foreground" title={isHidden ? "Show" : "Hide"}>
                         {isHidden ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
                       </button>
+                      <button
+                        onClick={() => setEditTarget({ id: s.id, title: titleOverrides[s.id] ?? s.label, description: descriptionOverrides[s.id] ?? "" })}
+                        className="p-1 rounded hover:bg-muted text-muted-foreground"
+                        title="Edit title & description"
+                      >
+                        <Pencil className="w-3 h-3" />
+                      </button>
                     </div>
                   )}
                   {editMode && isCustom && (
@@ -821,6 +841,13 @@ export default function DeveloperPage() {
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-6">
           <div className="max-w-3xl space-y-4">
+            {/* Description override banner */}
+            {descriptionOverrides[activeSection] && !currentCustom && (
+              <div className="flex items-start gap-2.5 px-4 py-3 rounded-lg bg-muted/30 border border-border/60 -mb-1">
+                <BookOpen className="w-3.5 h-3.5 text-muted-foreground shrink-0 mt-0.5" />
+                <p className="text-sm text-muted-foreground">{descriptionOverrides[activeSection]}</p>
+              </div>
+            )}
 
             {/* ── OVERVIEW ── */}
             {activeSection === "overview" && (
@@ -1435,6 +1462,43 @@ curl -s localhost:8080/api/analytics/summary -H "Authorization: Bearer $TOKEN"
           </div>
         </div>
       </div>
+
+      {/* Edit built-in section modal */}
+      <Dialog open={!!editTarget} onOpenChange={() => setEditTarget(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Pencil className="w-4 h-4 text-primary" /> Edit Section
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Header / Title</Label>
+              <Input
+                value={editTarget?.title ?? ""}
+                onChange={e => setEditTarget(t => t ? { ...t, title: e.target.value } : null)}
+                placeholder="Section title..."
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">
+                Description <span className="text-muted-foreground font-normal">(shown at the top of the section; leave blank to hide)</span>
+              </Label>
+              <textarea
+                value={editTarget?.description ?? ""}
+                onChange={e => setEditTarget(t => t ? { ...t, description: e.target.value } : null)}
+                placeholder="e.g. This section covers the database schema and migration strategy…"
+                rows={3}
+                className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background resize-y outline-none focus:ring-1 focus:ring-primary"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditTarget(null)}>Cancel</Button>
+            <Button onClick={saveEditTarget}>Save Changes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Add custom section modal */}
       <Dialog open={addOpen} onOpenChange={setAddOpen}>

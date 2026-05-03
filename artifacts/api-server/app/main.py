@@ -15,6 +15,7 @@ from .routers import (
     analytics, saved_views, vendor_portal,
 )
 from .auth import hash_password
+from . import email_utils
 
 logger = logging.getLogger(__name__)
 
@@ -178,9 +179,66 @@ def start_scheduler():
             finally:
                 db.close()
 
+        def digest_job():
+            from datetime import datetime, timedelta, timezone
+            from sqlalchemy import and_
+            db = Session(bind=engine)
+            try:
+                settings_row = db.query(models.AppSettings).first()
+                if not settings_row or not getattr(settings_row, "smtp_host", None):
+                    return
+                now = datetime.now(tz=timezone.utc)
+                users = db.query(models.User).filter(
+                    models.User.digest_frequency.in_(["daily", "weekly"]),
+                    models.User.status == "active",
+                ).all()
+                for user in users:
+                    freq = user.digest_frequency
+                    last = user.digest_last_sent
+                    should_send = False
+                    if freq == "daily":
+                        should_send = last is None or (now - last) >= timedelta(hours=23)
+                    elif freq == "weekly":
+                        dow = user.digest_day_of_week if user.digest_day_of_week is not None else 0
+                        should_send = (
+                            now.weekday() == dow and
+                            (last is None or (now - last) >= timedelta(days=6))
+                        )
+                    if not should_send:
+                        continue
+                    since = last or (now - timedelta(days=7))
+                    notifs = db.query(models.Notification).filter(
+                        and_(
+                            models.Notification.user_id == user.id,
+                            models.Notification.created_at >= since,
+                        )
+                    ).order_by(models.Notification.created_at.desc()).limit(20).all()
+                    notif_dicts = [{"title": n.title, "message": n.message} for n in notifs]
+                    html = email_utils.digest_email_html(
+                        settings_row.app_name or "VendoraFlow",
+                        user.name,
+                        notif_dicts,
+                        freq,
+                    )
+                    sent = email_utils.send_email(
+                        settings_row,
+                        [user.email],
+                        f"Your {freq.title()} Notification Digest — {settings_row.app_name or 'VendoraFlow'}",
+                        html,
+                    )
+                    if sent:
+                        user.digest_last_sent = now
+                        db.commit()
+                        logger.info(f"Digest sent to {user.email} ({freq})")
+            except Exception as e:
+                logger.error(f"Digest job error: {e}")
+            finally:
+                db.close()
+
         scheduler.add_job(job, "interval", hours=1, id="report_schedules")
         scheduler.add_job(escalation_job, "interval", minutes=30, id="escalation_checks")
         scheduler.add_job(expiry_job, "interval", hours=24, id="expiry_checks")
+        scheduler.add_job(digest_job, "interval", hours=1, id="notification_digests")
         scheduler.start()
         logger.info("Report scheduler started")
         return scheduler
@@ -201,6 +259,9 @@ async def lifespan(app: FastAPI):
         from sqlalchemy import text
         with engine.connect() as conn:
             conn.execute(text("ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS cms_data JSONB"))
+            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS digest_frequency VARCHAR"))
+            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS digest_day_of_week INTEGER"))
+            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS digest_last_sent TIMESTAMPTZ"))
             conn.commit()
     except Exception as e:
         logger.warning(f"Column migration skipped: {e}")

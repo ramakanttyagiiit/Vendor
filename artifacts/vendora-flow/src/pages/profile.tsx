@@ -1,0 +1,247 @@
+import { useState, useEffect } from "react";
+import { Layout, PageHeader } from "@/components/layout";
+import {
+  User, Mail, Shield, Building2, Bell, CheckCircle2,
+  Loader2, Save, Clock, CalendarDays,
+} from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { useAuthStore } from "@/lib/auth";
+import { cn } from "@/lib/utils";
+
+const BASE = (import.meta.env.BASE_URL ?? "").replace(/\/$/, "");
+
+async function apiFetch(path: string, opts?: RequestInit) {
+  const token = localStorage.getItem("vendora_access");
+  const res = await fetch(`${BASE}/api${path}`, {
+    ...opts,
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...(opts?.headers ?? {}) },
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+const FREQ_OPTIONS = [
+  { value: "none",   label: "None",   description: "Don't send me digest emails" },
+  { value: "daily",  label: "Daily",  description: "One email each morning with all new notifications" },
+  { value: "weekly", label: "Weekly", description: "One email per week summarising all notifications" },
+];
+
+const DOW_OPTIONS = [
+  { value: 0, label: "Monday" },
+  { value: 1, label: "Tuesday" },
+  { value: 2, label: "Wednesday" },
+  { value: 3, label: "Thursday" },
+  { value: 4, label: "Friday" },
+  { value: 5, label: "Saturday" },
+  { value: 6, label: "Sunday" },
+];
+
+function relativeTime(iso: string) {
+  const diff = Date.now() - new Date(iso).getTime();
+  const m = Math.floor(diff / 60000);
+  if (m < 2) return "just now";
+  if (m < 60) return `${m} minutes ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} hour${h !== 1 ? "s" : ""} ago`;
+  const d = Math.floor(h / 24);
+  return `${d} day${d !== 1 ? "s" : ""} ago`;
+}
+
+export default function ProfilePage() {
+  const { user } = useAuthStore();
+  const initials = user?.name?.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2) ?? "U";
+
+  const [prefs, setPrefs] = useState<{ digestFrequency: string; digestDayOfWeek: number | null; digestLastSent: string | null }>({
+    digestFrequency: "none",
+    digestDayOfWeek: 0,
+    digestLastSent: null,
+  });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    apiFetch("/users/me/preferences")
+      .then(d => setPrefs({ digestFrequency: d.digestFrequency ?? "none", digestDayOfWeek: d.digestDayOfWeek ?? 0, digestLastSent: d.digestLastSent ?? null }))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const body: any = { digestFrequency: prefs.digestFrequency };
+      if (prefs.digestFrequency === "weekly") body.digestDayOfWeek = prefs.digestDayOfWeek ?? 0;
+      const d = await apiFetch("/users/me/preferences", {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      });
+      setPrefs({ digestFrequency: d.digestFrequency, digestDayOfWeek: d.digestDayOfWeek ?? 0, digestLastSent: d.digestLastSent ?? null });
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Layout>
+      <PageHeader title="My Profile" subtitle="Your account details and notification preferences" />
+
+      <div className="max-w-2xl mx-auto px-6 py-6 space-y-5">
+
+        {/* Profile card */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-semibold flex items-center gap-2">
+              <User className="w-4 h-4 text-primary" /> Account Details
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-0">
+            <div className="flex items-center gap-4 mb-4">
+              <div className="w-14 h-14 rounded-2xl bg-blue-500/20 text-blue-400 text-lg font-bold flex items-center justify-center shrink-0">
+                {initials}
+              </div>
+              <div>
+                <p className="font-semibold text-base">{user?.name}</p>
+                <p className="text-sm text-muted-foreground capitalize">{user?.role?.replace(/_/g, " ")}</p>
+              </div>
+            </div>
+            <div className="space-y-2.5">
+              <div className="flex items-center gap-3 text-sm">
+                <Mail className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                <span className="text-muted-foreground w-24 shrink-0">Email</span>
+                <span className="font-medium">{user?.email}</span>
+              </div>
+              <div className="flex items-center gap-3 text-sm">
+                <Shield className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                <span className="text-muted-foreground w-24 shrink-0">Role</span>
+                <span className="font-medium capitalize">{user?.role?.replace(/_/g, " ")}</span>
+              </div>
+              {(user as any)?.departmentName && (
+                <div className="flex items-center gap-3 text-sm">
+                  <Building2 className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                  <span className="text-muted-foreground w-24 shrink-0">Department</span>
+                  <span className="font-medium">{(user as any).departmentName}</span>
+                </div>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground/50 mt-4 pt-3 border-t border-border">
+              To change your name, role, or department, contact a super-admin via User Management.
+            </p>
+          </CardContent>
+        </Card>
+
+        {/* Digest preferences card */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-semibold flex items-center gap-2">
+              <Bell className="w-4 h-4 text-primary" /> Notification Digest
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground py-4">
+                <Loader2 className="w-4 h-4 animate-spin" /> Loading preferences…
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <p className="text-xs text-muted-foreground">
+                  Choose how often you want a summary of your notifications delivered by email.
+                  The digest includes all notifications since your last delivery.
+                </p>
+
+                {/* Frequency selector */}
+                <div className="space-y-2">
+                  {FREQ_OPTIONS.map(opt => (
+                    <button
+                      key={opt.value}
+                      onClick={() => setPrefs(p => ({ ...p, digestFrequency: opt.value }))}
+                      className={cn(
+                        "w-full flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all",
+                        prefs.digestFrequency === opt.value
+                          ? "border-primary bg-primary/8 shadow-[0_0_0_1px] shadow-primary/30"
+                          : "border-border hover:border-border/80 hover:bg-muted/30"
+                      )}
+                    >
+                      <div className={cn(
+                        "w-4 h-4 rounded-full border-2 shrink-0 mt-0.5 flex items-center justify-center transition-colors",
+                        prefs.digestFrequency === opt.value ? "border-primary" : "border-muted-foreground/30"
+                      )}>
+                        {prefs.digestFrequency === opt.value && (
+                          <div className="w-2 h-2 rounded-full bg-primary" />
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium">{opt.label}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">{opt.description}</p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+
+                {/* Day of week selector for weekly */}
+                {prefs.digestFrequency === "weekly" && (
+                  <div className="space-y-2 pt-1">
+                    <p className="text-xs font-medium">Send on</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {DOW_OPTIONS.map(d => (
+                        <button
+                          key={d.value}
+                          onClick={() => setPrefs(p => ({ ...p, digestDayOfWeek: d.value }))}
+                          className={cn(
+                            "px-3 py-1.5 rounded-lg text-xs font-medium border transition-all",
+                            prefs.digestDayOfWeek === d.value
+                              ? "bg-primary/15 border-primary/40 text-primary"
+                              : "border-border text-muted-foreground hover:text-foreground hover:bg-muted/30"
+                          )}
+                        >
+                          {d.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Last sent info */}
+                {prefs.digestLastSent && (
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground pt-1">
+                    <Clock className="w-3.5 h-3.5 shrink-0" />
+                    Last digest sent {relativeTime(prefs.digestLastSent)}
+                    <span className="text-muted-foreground/40">
+                      ({new Date(prefs.digestLastSent).toLocaleDateString()})
+                    </span>
+                  </div>
+                )}
+                {!prefs.digestLastSent && prefs.digestFrequency !== "none" && (
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground pt-1">
+                    <CalendarDays className="w-3.5 h-3.5 shrink-0" />
+                    No digest sent yet — your first one will go out when the scheduler next runs.
+                  </div>
+                )}
+
+                <Button
+                  onClick={handleSave}
+                  disabled={saving}
+                  className="gap-2"
+                  size="sm"
+                >
+                  {saving
+                    ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Saving…</>
+                    : saved
+                      ? <><CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Saved!</>
+                      : <><Save className="w-3.5 h-3.5" /> Save Preferences</>
+                  }
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+      </div>
+    </Layout>
+  );
+}
