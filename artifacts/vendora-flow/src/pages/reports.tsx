@@ -19,6 +19,10 @@ import {
 } from "lucide-react";
 import { exportPageAsPDF } from "@/lib/export-pdf";
 import { cn } from "@/lib/utils";
+import {
+  AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell,
+  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
+} from "recharts";
 
 function relativeTime(dt: string | null | undefined): string {
   if (!dt) return "—";
@@ -206,10 +210,73 @@ export default function ReportsPage() {
   const totalVendors = vendorsData?.meta?.total ?? 0;
   const approvedVendors = vendors.filter((v: any) => v.approvalStatus === "approved").length;
   const pendingVendors = vendors.filter((v: any) => v.approvalStatus === "pending").length;
+  const rejectedVendors = vendors.filter((v: any) => v.approvalStatus === "rejected").length;
   const totalTasks = tasksData?.meta?.total ?? 0;
   const completedTasks = tasks.filter((t: any) => ["approved", "closed"].includes(t.status)).length;
   const overdueTasks = tasks.filter((t: any) => t.dueDate && new Date(t.dueDate) < new Date() && !["approved", "closed"].includes(t.status)).length;
   const slaBreached = tasks.filter((t: any) => t.slaBreached).length;
+
+  // --- Chart data ---
+  const getMonthKey = (dt: string) => {
+    const d = new Date(dt);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  };
+  const last6Months = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date();
+    d.setDate(1);
+    d.setMonth(d.getMonth() - (5 - i));
+    return {
+      key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`,
+      label: d.toLocaleString("default", { month: "short" }),
+    };
+  });
+
+  const vendorTrendData = last6Months.map(m => ({
+    month: m.label,
+    Registered: vendors.filter((v: any) => v.createdAt && getMonthKey(v.createdAt) === m.key).length,
+    Approved: vendors.filter((v: any) => v.createdAt && getMonthKey(v.createdAt) === m.key && v.approvalStatus === "approved").length,
+  }));
+
+  const taskTrendData = last6Months.map(m => ({
+    month: m.label,
+    Created: tasks.filter((t: any) => t.createdAt && getMonthKey(t.createdAt) === m.key).length,
+    Completed: tasks.filter((t: any) => t.createdAt && getMonthKey(t.createdAt) === m.key && ["approved", "closed"].includes(t.status)).length,
+  }));
+
+  const vendorStatusData = [
+    { name: "Approved", value: approvedVendors, fill: "#10b981" },
+    { name: "Pending", value: pendingVendors, fill: "#f59e0b" },
+    { name: "Rejected", value: rejectedVendors, fill: "#ef4444" },
+  ].filter(d => d.value > 0);
+
+  const taskStatusData = [
+    { name: "Draft", value: tasks.filter((t: any) => t.status === "draft").length, fill: "#6b7280" },
+    { name: "Open", value: tasks.filter((t: any) => t.status === "open").length, fill: "#6366f1" },
+    { name: "In Progress", value: tasks.filter((t: any) => t.status === "in_progress").length, fill: "#3b82f6" },
+    { name: "Pending", value: tasks.filter((t: any) => t.status === "pending_approval").length, fill: "#f59e0b" },
+    { name: "Approved", value: tasks.filter((t: any) => t.status === "approved").length, fill: "#10b981" },
+    { name: "Rejected", value: tasks.filter((t: any) => t.status === "rejected").length, fill: "#ef4444" },
+    { name: "Closed", value: tasks.filter((t: any) => t.status === "closed").length, fill: "#14b8a6" },
+  ].filter(d => d.value > 0);
+
+  const taskPriorityData = [
+    { name: "Critical", value: tasks.filter((t: any) => t.priority === "critical").length, fill: "#ef4444" },
+    { name: "High", value: tasks.filter((t: any) => t.priority === "high").length, fill: "#f97316" },
+    { name: "Medium", value: tasks.filter((t: any) => t.priority === "medium").length, fill: "#f59e0b" },
+    { name: "Low", value: tasks.filter((t: any) => t.priority === "low").length, fill: "#6b7280" },
+  ].filter(d => d.value > 0);
+
+  const CHART_TOOLTIP = {
+    contentStyle: { background: "#1a1d2e", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 8, fontSize: 11 },
+    labelStyle: { color: "rgba(255,255,255,0.7)", marginBottom: 4 },
+    itemStyle: { color: "rgba(255,255,255,0.6)" },
+    cursor: { fill: "rgba(255,255,255,0.04)" },
+  };
+  const CHART_AXIS = {
+    tick: { fill: "rgba(255,255,255,0.35)", fontSize: 10 },
+    axisLine: false as const,
+    tickLine: false as const,
+  };
 
   const powerbiEnabled = (settings as any)?.powerbiEnabled;
   const powerbiEmbedUrl = (settings as any)?.powerbiEmbedUrl;
@@ -351,6 +418,178 @@ export default function ReportsPage() {
           <SummaryCard title="Total Tasks" value={totalTasks} sub={`${completedTasks} completed`} icon={ClipboardList} color="text-blue-400 bg-blue-500/15" />
           <SummaryCard title="SLA Breached" value={slaBreached} sub={`${overdueTasks} overdue`} icon={AlertTriangle} color="text-rose-400 bg-rose-500/15" />
         </div>
+
+        {/* ── VISUAL ANALYTICS PANEL ── */}
+        {(vendors.length > 0 || tasks.length > 0) && (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <BarChart3 className="w-3.5 h-3.5 text-primary" />
+              <p className="text-xs font-semibold text-foreground">Visual Analytics</p>
+              <div className="flex-1 h-px bg-border" />
+            </div>
+
+            {/* Row 1 — Vendor Onboarding Trend + Vendor Status */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {/* Area chart: vendor trend */}
+              <Card className="border-border md:col-span-2">
+                <CardHeader className="pb-0 pt-4 px-5">
+                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+                    <Building2 className="w-3.5 h-3.5 text-indigo-400" />
+                    Vendor Onboarding — Last 6 Months
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-2 px-2 pb-3">
+                  <ResponsiveContainer width="100%" height={160}>
+                    <AreaChart data={vendorTrendData} margin={{ top: 8, right: 12, left: -20, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="gReg" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#6366f1" stopOpacity={0.25} />
+                          <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
+                        </linearGradient>
+                        <linearGradient id="gApp" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#10b981" stopOpacity={0.25} />
+                          <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
+                      <XAxis dataKey="month" {...CHART_AXIS} />
+                      <YAxis {...CHART_AXIS} allowDecimals={false} />
+                      <Tooltip {...CHART_TOOLTIP} />
+                      <Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: 11, paddingTop: 4 }} />
+                      <Area type="monotone" dataKey="Registered" stroke="#6366f1" strokeWidth={2} fill="url(#gReg)" dot={false} activeDot={{ r: 4 }} />
+                      <Area type="monotone" dataKey="Approved" stroke="#10b981" strokeWidth={2} fill="url(#gApp)" dot={false} activeDot={{ r: 4 }} />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </CardContent>
+              </Card>
+
+              {/* Donut: vendor status */}
+              <Card className="border-border">
+                <CardHeader className="pb-0 pt-4 px-5">
+                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+                    <Building2 className="w-3.5 h-3.5 text-emerald-400" />
+                    Vendor Status
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-1 pb-3 flex flex-col items-center">
+                  {vendorStatusData.length > 0 ? (
+                    <>
+                      <ResponsiveContainer width="100%" height={120}>
+                        <PieChart>
+                          <Pie data={vendorStatusData} cx="50%" cy="50%" innerRadius={34} outerRadius={54} paddingAngle={3} dataKey="value" strokeWidth={0}>
+                            {vendorStatusData.map((d, i) => <Cell key={i} fill={d.fill} />)}
+                          </Pie>
+                          <Tooltip {...CHART_TOOLTIP} />
+                        </PieChart>
+                      </ResponsiveContainer>
+                      <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 mt-1">
+                        {vendorStatusData.map(d => (
+                          <div key={d.name} className="flex items-center gap-1">
+                            <span className="w-2 h-2 rounded-full shrink-0" style={{ background: d.fill }} />
+                            <span className="text-[10px] text-muted-foreground">{d.name} <strong className="text-foreground">{d.value}</strong></span>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex items-center justify-center h-32 text-muted-foreground text-xs">No vendor data yet</div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Row 2 — Task Trend + Task Status + Priority */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {/* Area chart: task trend */}
+              <Card className="border-border md:col-span-2">
+                <CardHeader className="pb-0 pt-4 px-5">
+                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+                    <ClipboardList className="w-3.5 h-3.5 text-blue-400" />
+                    Task Activity — Last 6 Months
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-2 px-2 pb-3">
+                  <ResponsiveContainer width="100%" height={160}>
+                    <AreaChart data={taskTrendData} margin={{ top: 8, right: 12, left: -20, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="gCre" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.25} />
+                          <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                        </linearGradient>
+                        <linearGradient id="gCom" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#10b981" stopOpacity={0.25} />
+                          <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
+                      <XAxis dataKey="month" {...CHART_AXIS} />
+                      <YAxis {...CHART_AXIS} allowDecimals={false} />
+                      <Tooltip {...CHART_TOOLTIP} />
+                      <Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: 11, paddingTop: 4 }} />
+                      <Area type="monotone" dataKey="Created" stroke="#3b82f6" strokeWidth={2} fill="url(#gCre)" dot={false} activeDot={{ r: 4 }} />
+                      <Area type="monotone" dataKey="Completed" stroke="#10b981" strokeWidth={2} fill="url(#gCom)" dot={false} activeDot={{ r: 4 }} />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </CardContent>
+              </Card>
+
+              {/* Stacked: task status + priority */}
+              <div className="space-y-3">
+                {/* Task status mini bar */}
+                <Card className="border-border">
+                  <CardHeader className="pb-0 pt-3 px-4">
+                    <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+                      <ClipboardList className="w-3.5 h-3.5 text-blue-400" />
+                      By Status
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="pt-1 px-2 pb-2">
+                    {taskStatusData.length > 0 ? (
+                      <ResponsiveContainer width="100%" height={90}>
+                        <BarChart data={taskStatusData} layout="vertical" margin={{ top: 0, right: 24, left: 4, bottom: 0 }} barSize={7}>
+                          <XAxis type="number" {...CHART_AXIS} hide />
+                          <YAxis type="category" dataKey="name" {...CHART_AXIS} width={64} />
+                          <Tooltip {...CHART_TOOLTIP} />
+                          <Bar dataKey="value" radius={[0, 4, 4, 0]}>
+                            {taskStatusData.map((d, i) => <Cell key={i} fill={d.fill} />)}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    ) : (
+                      <div className="flex items-center justify-center h-20 text-muted-foreground text-xs">No task data yet</div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                {/* Task priority mini bar */}
+                <Card className="border-border">
+                  <CardHeader className="pb-0 pt-3 px-4">
+                    <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+                      By Priority
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="pt-1 px-2 pb-2">
+                    {taskPriorityData.length > 0 ? (
+                      <ResponsiveContainer width="100%" height={70}>
+                        <BarChart data={taskPriorityData} layout="vertical" margin={{ top: 0, right: 24, left: 4, bottom: 0 }} barSize={7}>
+                          <XAxis type="number" {...CHART_AXIS} hide />
+                          <YAxis type="category" dataKey="name" {...CHART_AXIS} width={50} />
+                          <Tooltip {...CHART_TOOLTIP} />
+                          <Bar dataKey="value" radius={[0, 4, 4, 0]}>
+                            {taskPriorityData.map((d, i) => <Cell key={i} fill={d.fill} />)}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    ) : (
+                      <div className="flex items-center justify-center h-16 text-muted-foreground text-xs">No task data yet</div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
+          </div>
+        )}
 
         <Tabs defaultValue="vendors">
           <TabsList className="text-xs h-8">
