@@ -1,9 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuthStore } from "@/lib/auth";
 import { useThemeStore } from "@/lib/theme";
 import { useLogout, useListNotifications } from "@workspace/api-client-react";
 import { GlobalSearch } from "@/components/global-search";
+import { useToast } from "@/hooks/use-toast";
 import {
   LayoutDashboard, Building2, ClipboardList, FileText,
   Users, Bell, Shield, Settings, LogOut,
@@ -38,12 +39,46 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [expanded, setExpanded] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const logoutMutation = useLogout();
+  const { toast } = useToast();
 
   const { data: notifications } = useListNotifications(
     {},
     { query: { refetchInterval: 30000, enabled: isAuthenticated } as any }
   );
   const unreadCount = notifications?.unreadCount ?? 0;
+
+  const seenIdsRef = useRef<Set<number>>(new Set());
+  const initializedRef = useRef(false);
+
+  useEffect(() => {
+    const items: any[] = (notifications as any)?.data ?? [];
+    if (!items.length) return;
+
+    if (!initializedRef.current) {
+      items.forEach((n: any) => seenIdsRef.current.add(n.id));
+      initializedRef.current = true;
+      return;
+    }
+
+    const newItems = items.filter((n: any) => !seenIdsRef.current.has(n.id) && !n.isRead);
+    if (!newItems.length) return;
+
+    newItems.forEach((n: any) => seenIdsRef.current.add(n.id));
+
+    if (newItems.length === 1) {
+      toast({
+        title: newItems[0].title,
+        description: newItems[0].message,
+        duration: 5000,
+      });
+    } else {
+      toast({
+        title: `${newItems.length} new notifications`,
+        description: newItems.map((n: any) => n.title).join(" · "),
+        duration: 6000,
+      });
+    }
+  }, [notifications]);
 
   const handleLogout = () => {
     logoutMutation.mutateAsync().catch(() => {});

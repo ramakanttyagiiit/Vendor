@@ -1,11 +1,13 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Layout } from "@/components/layout";
+import { GlobalSearch } from "@/components/global-search";
 import {
   useGetDashboardSummary, useGetTaskTrends, useGetVendorStats,
   useGetSlaCompliance, useGetDepartmentTaskStats, useListTasks,
 } from "@workspace/api-client-react";
 import {
-  TrendingUp, TrendingDown, Search, Filter, CheckCircle2,
+  TrendingUp, TrendingDown, Search, CheckCircle2,
   Clock, ChevronRight, Building2,
 } from "lucide-react";
 import {
@@ -172,6 +174,7 @@ function PipelineRow({ vendor }: { vendor: any }) {
 }
 
 export default function DashboardPage() {
+  const [searchOpen, setSearchOpen] = useState(false);
   const { data: summary, isLoading } = useGetDashboardSummary();
   const { data: trends } = useGetTaskTrends();
   const { data: vendorStats } = useGetVendorStats();
@@ -259,15 +262,14 @@ export default function DashboardPage() {
           </div>
           <h1 className="text-[16px] font-semibold text-white mt-0.5">Operations Overview</h1>
         </div>
-        <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-white/[0.05] border border-white/[0.08] w-52">
-          <Search className="w-3.5 h-3.5 text-white/25 shrink-0" />
-          <span className="text-[12px] text-white/25">Search anything...</span>
-          <span className="ml-auto text-[10px] text-white/20 font-medium">⌘K</span>
-        </div>
-        <div className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/[0.05] border border-white/[0.08] text-[11px] text-white/40 cursor-pointer hover:bg-white/[0.08] transition-colors">
-          <Filter className="w-3 h-3" />
-          Filter
-        </div>
+        <button
+          onClick={() => setSearchOpen(true)}
+          className="flex items-center gap-2 px-3 py-2 rounded-lg bg-white/[0.05] border border-white/[0.08] w-52 hover:bg-white/[0.08] hover:border-white/[0.14] transition-colors cursor-pointer group"
+        >
+          <Search className="w-3.5 h-3.5 text-white/25 shrink-0 group-hover:text-white/45 transition-colors" />
+          <span className="text-[12px] text-white/25 group-hover:text-white/40 transition-colors flex-1 text-left">Search anything...</span>
+          <kbd className="ml-auto text-[10px] text-white/20 font-medium border border-white/10 rounded px-1 py-0.5 font-mono">⌘K</kbd>
+        </button>
       </div>
 
       <div className="p-5 space-y-4">
@@ -495,6 +497,8 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+
+      <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
     </Layout>
   );
 }
