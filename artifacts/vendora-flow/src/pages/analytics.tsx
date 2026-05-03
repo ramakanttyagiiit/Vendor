@@ -6,8 +6,10 @@ import {
 } from "recharts";
 import {
   TrendingUp, ShieldCheck, Building2, AlertTriangle,
-  ClipboardList, Users, FileWarning, CheckCircle2,
+  ClipboardList, Users, FileWarning, CheckCircle2, FileDown,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { exportPageAsPDF } from "@/lib/export-pdf";
 
 const BASE = (import.meta.env.BASE_URL ?? "").replace(/\/$/, "");
 const API = `${BASE}/api`;
@@ -178,9 +180,23 @@ export default function AnalyticsPage() {
 
   return (
     <Layout>
-      <PageHeader title="Analytics" subtitle="Advanced insights and performance metrics" />
+      <PageHeader
+        title="Analytics"
+        subtitle="Advanced insights and performance metrics"
+        action={
+          <Button
+            size="sm"
+            variant="outline"
+            className="gap-1.5 text-xs h-8"
+            onClick={() => exportPageAsPDF("analytics-board", "VendoraFlow — Analytics Report")}
+          >
+            <FileDown className="w-3.5 h-3.5" />
+            Export PDF
+          </Button>
+        }
+      />
 
-      <div className="p-6 space-y-6">
+      <div id="analytics-board" className="p-6 space-y-6">
         {/* KPI Row */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {kpiCards.map(({ icon: Icon, label, value, sub, color, bg }) => (

@@ -8,8 +8,9 @@ import {
 } from "@workspace/api-client-react";
 import {
   TrendingUp, TrendingDown, Search, CheckCircle2,
-  Clock, ChevronRight, Building2,
+  Clock, ChevronRight, Building2, FileDown,
 } from "lucide-react";
+import { exportPageAsPDF } from "@/lib/export-pdf";
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis,
   CartesianGrid, Tooltip, ResponsiveContainer,
@@ -263,6 +264,13 @@ export default function DashboardPage() {
           <h1 className="text-[16px] font-semibold text-white mt-0.5">Operations Overview</h1>
         </div>
         <button
+          onClick={() => exportPageAsPDF("dashboard-board", "VendoraFlow — Dashboard Report")}
+          className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/[0.05] border border-white/[0.08] hover:bg-white/[0.08] hover:border-white/[0.14] transition-colors cursor-pointer group text-[12px] text-white/40 hover:text-white/60"
+        >
+          <FileDown className="w-3.5 h-3.5" />
+          Export PDF
+        </button>
+        <button
           onClick={() => setSearchOpen(true)}
           className="flex items-center gap-2 px-3 py-2 rounded-lg bg-white/[0.05] border border-white/[0.08] w-52 hover:bg-white/[0.08] hover:border-white/[0.14] transition-colors cursor-pointer group"
         >
@@ -272,7 +280,7 @@ export default function DashboardPage() {
         </button>
       </div>
 
-      <div className="p-5 space-y-4">
+      <div id="dashboard-board" className="p-5 space-y-4">
         {/* Stat cards with sparklines */}
         <div className="grid grid-cols-6 gap-3">
           {statCards.map(({ label, value, sub, up, delta, accent, spark }) => (

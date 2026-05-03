@@ -15,8 +15,9 @@ import {
   AlertTriangle, Clock, ExternalLink, FileSpreadsheet,
   CalendarClock, Plus, Pencil, Trash2, Play, CheckCircle2,
   Mail, RefreshCw, PauseCircle, PlayCircle, MailWarning,
-  Timer, Loader2,
+  Timer, Loader2, FileDown,
 } from "lucide-react";
+import { exportPageAsPDF } from "@/lib/export-pdf";
 import { cn } from "@/lib/utils";
 
 function relativeTime(dt: string | null | undefined): string {
@@ -230,9 +231,23 @@ export default function ReportsPage() {
 
   return (
     <Layout>
-      <PageHeader title="Reports & Analytics" subtitle="Export data, schedule automated reports, and view embedded analytics" />
+      <PageHeader
+        title="Reports & Analytics"
+        subtitle="Export data, schedule automated reports, and view embedded analytics"
+        action={
+          <Button
+            size="sm"
+            variant="outline"
+            className="gap-1.5 text-xs h-8"
+            onClick={() => exportPageAsPDF("reports-board", "VendoraFlow — Reports Summary")}
+          >
+            <FileDown className="w-3.5 h-3.5" />
+            Export PDF
+          </Button>
+        }
+      />
 
-      <div className="p-6 space-y-5">
+      <div id="reports-board" className="p-6 space-y-5">
         {/* Summary strip */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <SummaryCard title="Total Vendors" value={totalVendors} sub={`${approvedVendors} approved`} icon={Building2} color="text-indigo-400 bg-indigo-500/15" />
