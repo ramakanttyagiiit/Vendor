@@ -93,6 +93,16 @@ export interface CreateUserBody {
   departmentId?: number | null;
 }
 
+export interface InviteUserBody {
+  name: string;
+  email: string;
+  role: string;
+  /** @nullable */
+  departmentId?: number | null;
+  /** @nullable */
+  tempPassword?: string | null;
+}
+
 export interface UpdateUserBody {
   name?: string;
   role?: string;
@@ -101,6 +111,19 @@ export interface UpdateUserBody {
   status?: string;
   /** @nullable */
   avatarUrl?: string | null;
+}
+
+export interface ReportSummary {
+  totalVendors: number;
+  approvedVendors: number;
+  pendingVendors: number;
+  rejectedVendors: number;
+  totalTasks: number;
+  completedTasks: number;
+  overdueTasks: number;
+  slaBreachedTasks: number;
+  avgTaskCompletionDays: number;
+  totalAuditEvents: number;
 }
 
 export type VendorCategory =
@@ -554,6 +577,22 @@ export interface AuditLogListResponse {
   meta: PaginationMeta;
 }
 
+export interface SsoConfig {
+  loginMode: string;
+  ssoEnabled: boolean;
+  /** @nullable */
+  ssoProvider?: string | null;
+  /** @nullable */
+  ssoClientId?: string | null;
+  /** @nullable */
+  ssoMetadataUrl?: string | null;
+  /** @nullable */
+  ssoRedirectUrl?: string | null;
+  appName: string;
+  /** @nullable */
+  logoUrl?: string | null;
+}
+
 export type AppSettingsTheme =
   (typeof AppSettingsTheme)[keyof typeof AppSettingsTheme];
 
@@ -578,6 +617,29 @@ export interface AppSettings {
   supportEmail?: string | null;
   maxFileUploadMb: number;
   sessionTimeoutMinutes: number;
+  loginMode: string;
+  ssoEnabled: boolean;
+  /** @nullable */
+  ssoProvider?: string | null;
+  /** @nullable */
+  ssoClientId?: string | null;
+  /** @nullable */
+  ssoMetadataUrl?: string | null;
+  /** @nullable */
+  ssoRedirectUrl?: string | null;
+  /** @nullable */
+  landingQuoteText?: string | null;
+  /** @nullable */
+  landingQuoteAuthor?: string | null;
+  /** @nullable */
+  landingQuoteAuthorTitle?: string | null;
+  powerbiEnabled: boolean;
+  /** @nullable */
+  powerbiWorkspaceId?: string | null;
+  /** @nullable */
+  powerbiReportId?: string | null;
+  /** @nullable */
+  powerbiEmbedUrl?: string | null;
   updatedAt: string;
 }
 
@@ -592,6 +654,21 @@ export interface UpdateSettingsBody {
   supportEmail?: string;
   maxFileUploadMb?: number;
   sessionTimeoutMinutes?: number;
+  loginMode?: string;
+  ssoEnabled?: boolean;
+  ssoProvider?: string;
+  ssoClientId?: string;
+  ssoClientSecret?: string;
+  ssoMetadataUrl?: string;
+  ssoRedirectUrl?: string;
+  landingQuoteText?: string;
+  landingQuoteAuthor?: string;
+  landingQuoteAuthorTitle?: string;
+  powerbiEnabled?: boolean;
+  powerbiWorkspaceId?: string;
+  powerbiReportId?: string;
+  powerbiEmbedUrl?: string;
+  powerbiAccessToken?: string;
 }
 
 export type SlaConfigConfigType =
@@ -753,6 +830,26 @@ export type ListAuditLogsParams = {
    */
   user_id?: number | null;
   action?: string;
+};
+
+export type ExportVendorsParams = {
+  status?: string;
+  category?: string;
+  date_from?: string;
+  date_to?: string;
+};
+
+export type ExportTasksParams = {
+  status?: string;
+  priority?: string;
+  date_from?: string;
+  date_to?: string;
+};
+
+export type ExportAuditParams = {
+  entity_type?: string;
+  date_from?: string;
+  date_to?: string;
 };
 
 export type GetRecentActivityParams = {

@@ -1,3 +1,5 @@
+import secrets
+import string
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from typing import Optional
@@ -55,6 +57,42 @@ def create_user(
     db.add(user)
     db.flush()
     create_audit_log(db, "user", user.id, "created", current_user.id, description=f"User {user.name} created")
+    db.commit()
+    db.refresh(user)
+    dept_map = _get_dept_map(db)
+    return _build_user_out(user, dept_map.get(user.department_id))
+
+
+@router.post("/invite", response_model=schemas.UserOut, status_code=201)
+def invite_user(
+    body: schemas.InviteUserBody,
+    current_user: models.User = Depends(require_roles("super_admin", "ops_team")),
+    db: Session = Depends(get_db),
+):
+    existing = db.query(models.User).filter(models.User.email == body.email).first()
+    if existing:
+        raise HTTPException(status_code=400, detail="Email already registered")
+    temp_pw = body.tempPassword or _generate_temp_password()
+    user = models.User(
+        name=body.name,
+        email=body.email,
+        password_hash=hash_password(temp_pw),
+        role=body.role,
+        department_id=body.departmentId,
+        status="invited",
+    )
+    db.add(user)
+    db.flush()
+    notif = models.Notification(
+        user_id=user.id,
+        type="invite",
+        title="Welcome to VendoraFlow",
+        message=f"You have been invited. Your temporary password is: {temp_pw}",
+        entity_type="user",
+        entity_id=user.id,
+    )
+    db.add(notif)
+    create_audit_log(db, "user", user.id, "invited", current_user.id, description=f"User {user.name} invited")
     db.commit()
     db.refresh(user)
     dept_map = _get_dept_map(db)
@@ -122,6 +160,11 @@ def _build_user_out(user: models.User, dept) -> schemas.UserOut:
         departmentName=dept.name if dept else None,
         status=user.status, avatarUrl=user.avatar_url, createdAt=user.created_at,
     )
+
+
+def _generate_temp_password(length: int = 12) -> str:
+    alphabet = string.ascii_letters + string.digits + "!@#$"
+    return "".join(secrets.choice(alphabet) for _ in range(length))
 
 
 def _camel_to_snake(name: str) -> str:

@@ -1,0 +1,333 @@
+import { useState } from "react";
+import { Layout, PageHeader } from "@/components/layout";
+import {
+  useListUsers, useCreateUser, useUpdateUser, useDeleteUser
+} from "@workspace/api-client-react";
+import { useListDepartments } from "@workspace/api-client-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import {
+  UserPlus, Search, Pencil, Trash2, ShieldCheck,
+  Mail, User, Building2, CheckCircle2, XCircle, Clock
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+
+const ROLES = [
+  { value: "super_admin", label: "Super Admin" },
+  { value: "ops_team", label: "Ops Team" },
+  { value: "legal", label: "Legal" },
+  { value: "finance", label: "Finance" },
+  { value: "security", label: "Security" },
+  { value: "it", label: "IT" },
+  { value: "viewer", label: "Viewer" },
+];
+
+const STATUS_CONFIG: Record<string, { label: string; icon: any; cls: string }> = {
+  active: { label: "Active", icon: CheckCircle2, cls: "text-emerald-600 bg-emerald-50 border-emerald-200" },
+  inactive: { label: "Inactive", icon: XCircle, cls: "text-slate-500 bg-slate-50 border-slate-200" },
+  invited: { label: "Invited", icon: Clock, cls: "text-amber-600 bg-amber-50 border-amber-200" },
+};
+
+const ROLE_COLORS: Record<string, string> = {
+  super_admin: "text-purple-700 bg-purple-50 border-purple-200",
+  ops_team: "text-blue-700 bg-blue-50 border-blue-200",
+  legal: "text-indigo-700 bg-indigo-50 border-indigo-200",
+  finance: "text-emerald-700 bg-emerald-50 border-emerald-200",
+  security: "text-rose-700 bg-rose-50 border-rose-200",
+  it: "text-cyan-700 bg-cyan-50 border-cyan-200",
+  viewer: "text-slate-600 bg-slate-50 border-slate-200",
+};
+
+export default function UsersPage() {
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [editUser, setEditUser] = useState<any>(null);
+  const [form, setForm] = useState({ name: "", email: "", password: "TempPass@123", role: "viewer", departmentId: "" });
+  const [editForm, setEditForm] = useState<any>({});
+  const [page, setPage] = useState(1);
+
+  const { data, refetch } = useListUsers({ page, limit: 20, search: search || undefined, role: roleFilter || undefined } as any, { query: { keepPreviousData: true } as any });
+  const { data: depts } = useListDepartments({} as any);
+  const createUser = useCreateUser();
+  const updateUser = useUpdateUser();
+  const deleteUser = useDeleteUser();
+
+  const users = data?.data ?? [];
+  const meta = data?.meta;
+  const deptList = (depts as any)?.data ?? [];
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await createUser.mutateAsync({ data: { ...form, departmentId: form.departmentId ? parseInt(form.departmentId) : undefined } as any });
+    setInviteOpen(false);
+    setForm({ name: "", email: "", password: "TempPass@123", role: "viewer", departmentId: "" });
+    refetch();
+  };
+
+  const handleEdit = (u: any) => {
+    setEditUser(u);
+    setEditForm({ role: u.role, departmentId: u.departmentId ?? "", status: u.status });
+  };
+
+  const handleUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await updateUser.mutateAsync({ id: editUser.id, data: { ...editForm, departmentId: editForm.departmentId ? parseInt(editForm.departmentId) : undefined } });
+    setEditUser(null);
+    refetch();
+  };
+
+  const handleDelete = async (id: number, name: string) => {
+    if (!confirm(`Remove user "${name}"?`)) return;
+    await deleteUser.mutateAsync({ id });
+    refetch();
+  };
+
+  const initials = (name: string) => name?.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2) ?? "U";
+
+  return (
+    <Layout>
+      <PageHeader
+        title="User Management"
+        subtitle="Invite, assign roles, and manage your team"
+        action={
+          <Button size="sm" className="gap-1.5" onClick={() => setInviteOpen(true)}>
+            <UserPlus className="w-3.5 h-3.5" /> Invite User
+          </Button>
+        }
+      />
+
+      <div className="p-6 space-y-4">
+        {/* Filters */}
+        <div className="flex gap-3 flex-wrap">
+          <div className="relative flex-1 min-w-48">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+              placeholder="Search by name or email..."
+              value={search}
+              onChange={e => { setSearch(e.target.value); setPage(1); }}
+              className="pl-9 h-9 text-sm"
+            />
+          </div>
+          <select
+            value={roleFilter}
+            onChange={e => { setRoleFilter(e.target.value); setPage(1); }}
+            className="h-9 text-sm border border-border rounded px-3 bg-background"
+          >
+            <option value="">All Roles</option>
+            {ROLES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+          </select>
+        </div>
+
+        {/* Summary cards */}
+        <div className="grid grid-cols-4 gap-3">
+          {[
+            { label: "Total Users", value: meta?.total ?? 0, icon: User, color: "text-indigo-600 bg-indigo-50" },
+            { label: "Active", value: users.filter((u: any) => u.status === "active").length, icon: CheckCircle2, color: "text-emerald-600 bg-emerald-50" },
+            { label: "Invited", value: users.filter((u: any) => u.status === "invited").length, icon: Mail, color: "text-amber-600 bg-amber-50" },
+            { label: "Departments", value: deptList.length, icon: Building2, color: "text-blue-600 bg-blue-50" },
+          ].map(stat => (
+            <Card key={stat.label} className="border-border">
+              <CardContent className="px-4 py-3 flex items-center gap-3">
+                <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center", stat.color)}>
+                  <stat.icon className="w-4 h-4" />
+                </div>
+                <div>
+                  <p className="text-xl font-bold">{stat.value}</p>
+                  <p className="text-xs text-muted-foreground">{stat.label}</p>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+
+        {/* Users table */}
+        <Card className="border-border overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border bg-muted/30">
+                  <th className="text-left px-4 py-3 text-xs font-medium text-muted-foreground">User</th>
+                  <th className="text-left px-4 py-3 text-xs font-medium text-muted-foreground">Role</th>
+                  <th className="text-left px-4 py-3 text-xs font-medium text-muted-foreground">Department</th>
+                  <th className="text-left px-4 py-3 text-xs font-medium text-muted-foreground">Status</th>
+                  <th className="text-left px-4 py-3 text-xs font-medium text-muted-foreground">Joined</th>
+                  <th className="px-4 py-3"></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {users.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="text-center py-12 text-muted-foreground text-sm">No users found</td>
+                  </tr>
+                ) : users.map((u: any) => {
+                  const statusCfg = STATUS_CONFIG[u.status] ?? STATUS_CONFIG.inactive;
+                  const StatusIcon = statusCfg.icon;
+                  return (
+                    <tr key={u.id} className="hover:bg-muted/20 transition-colors group">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <Avatar className="w-8 h-8">
+                            <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                              {initials(u.name)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <p className="font-medium text-foreground">{u.name}</p>
+                            <p className="text-xs text-muted-foreground">{u.email}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <Badge variant="outline" className={cn("text-xs capitalize", ROLE_COLORS[u.role] ?? "")}>
+                          <ShieldCheck className="w-3 h-3 mr-1" />
+                          {u.role?.replace(/_/g, " ")}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-3 text-sm text-muted-foreground">
+                        {u.departmentName ?? <span className="italic">No dept.</span>}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className={cn("inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border", statusCfg.cls)}>
+                          <StatusIcon className="w-3 h-3" />
+                          {statusCfg.label}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground">
+                        {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : "—"}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity justify-end">
+                          <button onClick={() => handleEdit(u)} className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground" title="Edit">
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button onClick={() => handleDelete(u.id, u.name)} className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-destructive" title="Remove">
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {meta && meta.totalPages > 1 && (
+            <div className="flex items-center justify-between px-4 py-3 border-t border-border">
+              <p className="text-xs text-muted-foreground">
+                Page {meta.page} of {meta.totalPages} · {meta.total} users
+              </p>
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" className="h-7 text-xs" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>Previous</Button>
+                <Button size="sm" variant="outline" className="h-7 text-xs" disabled={page >= meta.totalPages} onClick={() => setPage(p => p + 1)}>Next</Button>
+              </div>
+            </div>
+          )}
+        </Card>
+      </div>
+
+      {/* Invite User Dialog */}
+      <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <UserPlus className="w-4 h-4 text-primary" /> Invite New User
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleCreate} className="space-y-3 pt-1">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="col-span-2 space-y-1.5">
+                <Label className="text-xs">Full Name *</Label>
+                <Input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Jane Smith" required />
+              </div>
+              <div className="col-span-2 space-y-1.5">
+                <Label className="text-xs">Email Address *</Label>
+                <Input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} placeholder="jane@company.com" required />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Role *</Label>
+                <select value={form.role} onChange={e => setForm(f => ({ ...f, role: e.target.value }))} className="w-full h-9 text-sm border border-border rounded px-2 bg-background">
+                  {ROLES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Department</Label>
+                <select value={form.departmentId} onChange={e => setForm(f => ({ ...f, departmentId: e.target.value }))} className="w-full h-9 text-sm border border-border rounded px-2 bg-background">
+                  <option value="">No department</option>
+                  {deptList.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                </select>
+              </div>
+              <div className="col-span-2 space-y-1.5">
+                <Label className="text-xs">Temporary Password</Label>
+                <Input value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} placeholder="Leave blank to auto-generate" />
+                <p className="text-[10px] text-muted-foreground">User will need to change this on first login</p>
+              </div>
+            </div>
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setInviteOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={createUser.isPending}>
+                {createUser.isPending ? "Inviting..." : "Send Invite"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit User Dialog */}
+      <Dialog open={!!editUser} onOpenChange={() => setEditUser(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Edit User</DialogTitle>
+          </DialogHeader>
+          {editUser && (
+            <form onSubmit={handleUpdate} className="space-y-3 pt-1">
+              <div className="flex items-center gap-3 p-3 bg-muted/30 rounded-lg">
+                <Avatar className="w-9 h-9">
+                  <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                    {initials(editUser.name)}
+                  </AvatarFallback>
+                </Avatar>
+                <div>
+                  <p className="text-sm font-medium">{editUser.name}</p>
+                  <p className="text-xs text-muted-foreground">{editUser.email}</p>
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Role</Label>
+                <select value={editForm.role} onChange={e => setEditForm((f: any) => ({ ...f, role: e.target.value }))} className="w-full h-9 text-sm border border-border rounded px-2 bg-background">
+                  {ROLES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Department</Label>
+                <select value={editForm.departmentId ?? ""} onChange={e => setEditForm((f: any) => ({ ...f, departmentId: e.target.value }))} className="w-full h-9 text-sm border border-border rounded px-2 bg-background">
+                  <option value="">No department</option>
+                  {deptList.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Status</Label>
+                <select value={editForm.status} onChange={e => setEditForm((f: any) => ({ ...f, status: e.target.value }))} className="w-full h-9 text-sm border border-border rounded px-2 bg-background">
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                  <option value="invited">Invited</option>
+                </select>
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setEditUser(null)}>Cancel</Button>
+                <Button type="submit" disabled={updateUser.isPending}>
+                  {updateUser.isPending ? "Saving..." : "Save Changes"}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+    </Layout>
+  );
+}

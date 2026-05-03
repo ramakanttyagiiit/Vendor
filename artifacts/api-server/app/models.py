@@ -141,6 +141,24 @@ class AppSettings(Base):
     support_email = Column(String, nullable=True)
     max_file_upload_mb = Column(Integer, nullable=False, default=10)
     session_timeout_minutes = Column(Integer, nullable=False, default=60)
+    # Login / SSO
+    login_mode = Column(String, nullable=False, default="password")  # password | sso | both
+    sso_enabled = Column(Boolean, nullable=False, default=False)
+    sso_provider = Column(String, nullable=True)  # google | microsoft | saml | okta
+    sso_client_id = Column(String, nullable=True)
+    sso_client_secret = Column(String, nullable=True)
+    sso_metadata_url = Column(String, nullable=True)
+    sso_redirect_url = Column(String, nullable=True)
+    # Landing page customization
+    landing_quote_text = Column(Text, nullable=True, default="The platform that transformed how we onboard and manage our vendor ecosystem — from weeks to days.")
+    landing_quote_author = Column(String, nullable=True, default="Rahul Mehta")
+    landing_quote_author_title = Column(String, nullable=True, default="VP Procurement, Infosys")
+    # Power BI
+    powerbi_enabled = Column(Boolean, nullable=False, default=False)
+    powerbi_workspace_id = Column(String, nullable=True)
+    powerbi_report_id = Column(String, nullable=True)
+    powerbi_embed_url = Column(String, nullable=True)
+    powerbi_access_token = Column(String, nullable=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 

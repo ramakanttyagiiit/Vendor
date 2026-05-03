@@ -396,7 +396,34 @@ class AppSettingsOut(BaseModel):
     supportEmail: Optional[str] = None
     maxFileUploadMb: int
     sessionTimeoutMinutes: int
+    loginMode: str
+    ssoEnabled: bool
+    ssoProvider: Optional[str] = None
+    ssoClientId: Optional[str] = None
+    ssoMetadataUrl: Optional[str] = None
+    ssoRedirectUrl: Optional[str] = None
+    landingQuoteText: Optional[str] = None
+    landingQuoteAuthor: Optional[str] = None
+    landingQuoteAuthorTitle: Optional[str] = None
+    powerbiEnabled: bool
+    powerbiWorkspaceId: Optional[str] = None
+    powerbiReportId: Optional[str] = None
+    powerbiEmbedUrl: Optional[str] = None
     updatedAt: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class SsoConfigOut(BaseModel):
+    loginMode: str
+    ssoEnabled: bool
+    ssoProvider: Optional[str] = None
+    ssoClientId: Optional[str] = None
+    ssoMetadataUrl: Optional[str] = None
+    ssoRedirectUrl: Optional[str] = None
+    appName: str
+    logoUrl: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -413,6 +440,42 @@ class UpdateSettingsBody(BaseModel):
     supportEmail: Optional[str] = None
     maxFileUploadMb: Optional[int] = None
     sessionTimeoutMinutes: Optional[int] = None
+    loginMode: Optional[str] = None
+    ssoEnabled: Optional[bool] = None
+    ssoProvider: Optional[str] = None
+    ssoClientId: Optional[str] = None
+    ssoClientSecret: Optional[str] = None
+    ssoMetadataUrl: Optional[str] = None
+    ssoRedirectUrl: Optional[str] = None
+    landingQuoteText: Optional[str] = None
+    landingQuoteAuthor: Optional[str] = None
+    landingQuoteAuthorTitle: Optional[str] = None
+    powerbiEnabled: Optional[bool] = None
+    powerbiWorkspaceId: Optional[str] = None
+    powerbiReportId: Optional[str] = None
+    powerbiEmbedUrl: Optional[str] = None
+    powerbiAccessToken: Optional[str] = None
+
+
+class InviteUserBody(BaseModel):
+    name: str
+    email: str
+    role: str
+    departmentId: Optional[int] = None
+    tempPassword: Optional[str] = None
+
+
+class ReportSummary(BaseModel):
+    totalVendors: int
+    approvedVendors: int
+    pendingVendors: int
+    rejectedVendors: int
+    totalTasks: int
+    completedTasks: int
+    overdueTasks: int
+    slaBreachedTasks: int
+    avgTaskCompletionDays: float
+    totalAuditEvents: int
 
 
 class SlaConfigOut(BaseModel):

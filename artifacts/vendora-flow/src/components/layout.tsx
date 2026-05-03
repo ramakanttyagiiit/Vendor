@@ -5,7 +5,8 @@ import { useLogout, useListNotifications } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
 import {
   LayoutDashboard, Building2, ClipboardList, FileText,
-  Users, Bell, Shield, Settings, LogOut, Menu, X
+  Users, Bell, Shield, Settings, LogOut, Menu, X,
+  UserCog, BarChart3
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
@@ -14,7 +15,9 @@ const NAV_ITEMS = [
   { href: "/vendors", icon: Building2, label: "Vendors" },
   { href: "/tasks", icon: ClipboardList, label: "Tasks" },
   { href: "/forms", icon: FileText, label: "Forms" },
+  { href: "/users", icon: UserCog, label: "User Mgmt" },
   { href: "/departments", icon: Users, label: "Departments" },
+  { href: "/reports", icon: BarChart3, label: "Reports" },
   { href: "/notifications", icon: Bell, label: "Notifications", badge: true },
   { href: "/audit", icon: Shield, label: "Audit Logs" },
   { href: "/settings", icon: Settings, label: "Settings" },

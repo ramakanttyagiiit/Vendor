@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 
 from .database import engine, Base
 from . import models
-from .routers import auth, users, vendors, forms, tasks, departments, notifications, audit, settings, dashboard
+from .routers import auth, users, vendors, forms, tasks, departments, notifications, audit, settings, dashboard, reports
 from .auth import hash_password
 
 
@@ -166,6 +166,7 @@ app.include_router(notifications.router)
 app.include_router(audit.router)
 app.include_router(settings.router)
 app.include_router(dashboard.router)
+app.include_router(reports.router)
 
 
 @app.get("/healthz")

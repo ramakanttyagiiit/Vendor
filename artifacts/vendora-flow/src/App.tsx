@@ -16,6 +16,8 @@ import TaskDetailPage from "@/pages/tasks/[id]";
 import FormsPage from "@/pages/forms/index";
 import FormBuilderPage from "@/pages/forms/[id]";
 import DepartmentsPage from "@/pages/departments";
+import UsersPage from "@/pages/users";
+import ReportsPage from "@/pages/reports";
 import NotificationsPage from "@/pages/notifications";
 import AuditPage from "@/pages/audit";
 import SettingsPage from "@/pages/settings";
@@ -77,6 +79,12 @@ function Router() {
         <RequireAuth><FormsPage /></RequireAuth>
       </Route>
 
+      <Route path="/users">
+        <RequireAuth><UsersPage /></RequireAuth>
+      </Route>
+      <Route path="/reports">
+        <RequireAuth><ReportsPage /></RequireAuth>
+      </Route>
       <Route path="/departments">
         <RequireAuth><DepartmentsPage /></RequireAuth>
       </Route>

@@ -175,6 +175,17 @@ export const CreateUserBody = zod.object({
 });
 
 /**
+ * @summary Invite a user by email
+ */
+export const InviteUserBody = zod.object({
+  name: zod.string(),
+  email: zod.string(),
+  role: zod.string(),
+  departmentId: zod.number().nullish(),
+  tempPassword: zod.string().nullish(),
+});
+
+/**
  * @summary Get user
  */
 export const GetUserParams = zod.object({
@@ -1429,6 +1440,20 @@ export const ListAuditLogsResponse = zod.object({
 });
 
 /**
+ * @summary Get SSO/login configuration (public)
+ */
+export const GetSsoConfigResponse = zod.object({
+  loginMode: zod.string(),
+  ssoEnabled: zod.boolean(),
+  ssoProvider: zod.string().nullish(),
+  ssoClientId: zod.string().nullish(),
+  ssoMetadataUrl: zod.string().nullish(),
+  ssoRedirectUrl: zod.string().nullish(),
+  appName: zod.string(),
+  logoUrl: zod.string().nullish(),
+});
+
+/**
  * @summary Get application settings
  */
 export const GetSettingsResponse = zod.object({
@@ -1443,6 +1468,19 @@ export const GetSettingsResponse = zod.object({
   supportEmail: zod.string().nullish(),
   maxFileUploadMb: zod.number(),
   sessionTimeoutMinutes: zod.number(),
+  loginMode: zod.string(),
+  ssoEnabled: zod.boolean(),
+  ssoProvider: zod.string().nullish(),
+  ssoClientId: zod.string().nullish(),
+  ssoMetadataUrl: zod.string().nullish(),
+  ssoRedirectUrl: zod.string().nullish(),
+  landingQuoteText: zod.string().nullish(),
+  landingQuoteAuthor: zod.string().nullish(),
+  landingQuoteAuthorTitle: zod.string().nullish(),
+  powerbiEnabled: zod.boolean(),
+  powerbiWorkspaceId: zod.string().nullish(),
+  powerbiReportId: zod.string().nullish(),
+  powerbiEmbedUrl: zod.string().nullish(),
   updatedAt: zod.coerce.date(),
 });
 
@@ -1460,6 +1498,21 @@ export const UpdateSettingsBody = zod.object({
   supportEmail: zod.string().optional(),
   maxFileUploadMb: zod.number().optional(),
   sessionTimeoutMinutes: zod.number().optional(),
+  loginMode: zod.string().optional(),
+  ssoEnabled: zod.boolean().optional(),
+  ssoProvider: zod.string().optional(),
+  ssoClientId: zod.string().optional(),
+  ssoClientSecret: zod.string().optional(),
+  ssoMetadataUrl: zod.string().optional(),
+  ssoRedirectUrl: zod.string().optional(),
+  landingQuoteText: zod.string().optional(),
+  landingQuoteAuthor: zod.string().optional(),
+  landingQuoteAuthorTitle: zod.string().optional(),
+  powerbiEnabled: zod.boolean().optional(),
+  powerbiWorkspaceId: zod.string().optional(),
+  powerbiReportId: zod.string().optional(),
+  powerbiEmbedUrl: zod.string().optional(),
+  powerbiAccessToken: zod.string().optional(),
 });
 
 export const UpdateSettingsResponse = zod.object({
@@ -1474,6 +1527,19 @@ export const UpdateSettingsResponse = zod.object({
   supportEmail: zod.string().nullish(),
   maxFileUploadMb: zod.number(),
   sessionTimeoutMinutes: zod.number(),
+  loginMode: zod.string(),
+  ssoEnabled: zod.boolean(),
+  ssoProvider: zod.string().nullish(),
+  ssoClientId: zod.string().nullish(),
+  ssoMetadataUrl: zod.string().nullish(),
+  ssoRedirectUrl: zod.string().nullish(),
+  landingQuoteText: zod.string().nullish(),
+  landingQuoteAuthor: zod.string().nullish(),
+  landingQuoteAuthorTitle: zod.string().nullish(),
+  powerbiEnabled: zod.boolean(),
+  powerbiWorkspaceId: zod.string().nullish(),
+  powerbiReportId: zod.string().nullish(),
+  powerbiEmbedUrl: zod.string().nullish(),
   updatedAt: zod.coerce.date(),
 });
 
@@ -1551,6 +1617,51 @@ export const UpdateSlaConfigResponse = zod.object({
  */
 export const DeleteSlaConfigParams = zod.object({
   id: zod.coerce.number(),
+});
+
+/**
+ * @summary Get report summary statistics
+ */
+export const GetReportSummaryResponse = zod.object({
+  totalVendors: zod.number(),
+  approvedVendors: zod.number(),
+  pendingVendors: zod.number(),
+  rejectedVendors: zod.number(),
+  totalTasks: zod.number(),
+  completedTasks: zod.number(),
+  overdueTasks: zod.number(),
+  slaBreachedTasks: zod.number(),
+  avgTaskCompletionDays: zod.number(),
+  totalAuditEvents: zod.number(),
+});
+
+/**
+ * @summary Export vendors as CSV
+ */
+export const ExportVendorsQueryParams = zod.object({
+  status: zod.coerce.string().optional(),
+  category: zod.coerce.string().optional(),
+  date_from: zod.coerce.string().optional(),
+  date_to: zod.coerce.string().optional(),
+});
+
+/**
+ * @summary Export tasks as CSV
+ */
+export const ExportTasksQueryParams = zod.object({
+  status: zod.coerce.string().optional(),
+  priority: zod.coerce.string().optional(),
+  date_from: zod.coerce.string().optional(),
+  date_to: zod.coerce.string().optional(),
+});
+
+/**
+ * @summary Export audit logs as CSV
+ */
+export const ExportAuditQueryParams = zod.object({
+  entity_type: zod.coerce.string().optional(),
+  date_from: zod.coerce.string().optional(),
+  date_to: zod.coerce.string().optional(),
 });
 
 /**

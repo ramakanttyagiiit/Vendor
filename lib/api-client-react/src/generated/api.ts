@@ -35,10 +35,14 @@ import type {
   Department,
   DepartmentTaskStat,
   ErrorResponse,
+  ExportAuditParams,
+  ExportTasksParams,
+  ExportVendorsParams,
   Form,
   FormListResponse,
   GetRecentActivityParams,
   HealthStatus,
+  InviteUserBody,
   ListAuditLogsParams,
   ListFormsParams,
   ListNotificationsParams,
@@ -51,8 +55,10 @@ import type {
   NotificationListResponse,
   RefreshTokenBody,
   RejectBody,
+  ReportSummary,
   SlaComplianceReport,
   SlaConfig,
+  SsoConfig,
   SubmitTaskBody,
   Task,
   TaskComment,
@@ -739,6 +745,92 @@ export const useCreateUser = <
   TContext
 > => {
   return useMutation(getCreateUserMutationOptions(options));
+};
+
+/**
+ * @summary Invite a user by email
+ */
+export const getInviteUserUrl = () => {
+  return `/api/users/invite`;
+};
+
+export const inviteUser = async (
+  inviteUserBody: InviteUserBody,
+  options?: RequestInit,
+): Promise<User> => {
+  return customFetch<User>(getInviteUserUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(inviteUserBody),
+  });
+};
+
+export const getInviteUserMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof inviteUser>>,
+    TError,
+    { data: BodyType<InviteUserBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof inviteUser>>,
+  TError,
+  { data: BodyType<InviteUserBody> },
+  TContext
+> => {
+  const mutationKey = ["inviteUser"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof inviteUser>>,
+    { data: BodyType<InviteUserBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return inviteUser(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type InviteUserMutationResult = NonNullable<
+  Awaited<ReturnType<typeof inviteUser>>
+>;
+export type InviteUserMutationBody = BodyType<InviteUserBody>;
+export type InviteUserMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Invite a user by email
+ */
+export const useInviteUser = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof inviteUser>>,
+    TError,
+    { data: BodyType<InviteUserBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof inviteUser>>,
+  TError,
+  { data: BodyType<InviteUserBody> },
+  TContext
+> => {
+  return useMutation(getInviteUserMutationOptions(options));
 };
 
 /**
@@ -4102,6 +4194,81 @@ export function useListAuditLogs<
 }
 
 /**
+ * @summary Get SSO/login configuration (public)
+ */
+export const getGetSsoConfigUrl = () => {
+  return `/api/settings/sso-config`;
+};
+
+export const getSsoConfig = async (
+  options?: RequestInit,
+): Promise<SsoConfig> => {
+  return customFetch<SsoConfig>(getGetSsoConfigUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetSsoConfigQueryKey = () => {
+  return [`/api/settings/sso-config`] as const;
+};
+
+export const getGetSsoConfigQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSsoConfig>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getSsoConfig>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSsoConfigQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSsoConfig>>> = ({
+    signal,
+  }) => getSsoConfig({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSsoConfig>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSsoConfigQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSsoConfig>>
+>;
+export type GetSsoConfigQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get SSO/login configuration (public)
+ */
+
+export function useGetSsoConfig<
+  TData = Awaited<ReturnType<typeof getSsoConfig>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getSsoConfig>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSsoConfigQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
  * @summary Get application settings
  */
 export const getGetSettingsUrl = () => {
@@ -4593,6 +4760,363 @@ export const useDeleteSlaConfig = <
 > => {
   return useMutation(getDeleteSlaConfigMutationOptions(options));
 };
+
+/**
+ * @summary Get report summary statistics
+ */
+export const getGetReportSummaryUrl = () => {
+  return `/api/reports/summary`;
+};
+
+export const getReportSummary = async (
+  options?: RequestInit,
+): Promise<ReportSummary> => {
+  return customFetch<ReportSummary>(getGetReportSummaryUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetReportSummaryQueryKey = () => {
+  return [`/api/reports/summary`] as const;
+};
+
+export const getGetReportSummaryQueryOptions = <
+  TData = Awaited<ReturnType<typeof getReportSummary>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getReportSummary>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetReportSummaryQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getReportSummary>>
+  > = ({ signal }) => getReportSummary({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getReportSummary>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetReportSummaryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getReportSummary>>
+>;
+export type GetReportSummaryQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get report summary statistics
+ */
+
+export function useGetReportSummary<
+  TData = Awaited<ReturnType<typeof getReportSummary>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getReportSummary>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetReportSummaryQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Export vendors as CSV
+ */
+export const getExportVendorsUrl = (params?: ExportVendorsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/reports/export/vendors?${stringifiedParams}`
+    : `/api/reports/export/vendors`;
+};
+
+export const exportVendors = async (
+  params?: ExportVendorsParams,
+  options?: RequestInit,
+): Promise<string> => {
+  return customFetch<string>(getExportVendorsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getExportVendorsQueryKey = (params?: ExportVendorsParams) => {
+  return [`/api/reports/export/vendors`, ...(params ? [params] : [])] as const;
+};
+
+export const getExportVendorsQueryOptions = <
+  TData = Awaited<ReturnType<typeof exportVendors>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ExportVendorsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof exportVendors>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getExportVendorsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof exportVendors>>> = ({
+    signal,
+  }) => exportVendors(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof exportVendors>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ExportVendorsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof exportVendors>>
+>;
+export type ExportVendorsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Export vendors as CSV
+ */
+
+export function useExportVendors<
+  TData = Awaited<ReturnType<typeof exportVendors>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ExportVendorsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof exportVendors>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getExportVendorsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Export tasks as CSV
+ */
+export const getExportTasksUrl = (params?: ExportTasksParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/reports/export/tasks?${stringifiedParams}`
+    : `/api/reports/export/tasks`;
+};
+
+export const exportTasks = async (
+  params?: ExportTasksParams,
+  options?: RequestInit,
+): Promise<string> => {
+  return customFetch<string>(getExportTasksUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getExportTasksQueryKey = (params?: ExportTasksParams) => {
+  return [`/api/reports/export/tasks`, ...(params ? [params] : [])] as const;
+};
+
+export const getExportTasksQueryOptions = <
+  TData = Awaited<ReturnType<typeof exportTasks>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ExportTasksParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof exportTasks>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getExportTasksQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof exportTasks>>> = ({
+    signal,
+  }) => exportTasks(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof exportTasks>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ExportTasksQueryResult = NonNullable<
+  Awaited<ReturnType<typeof exportTasks>>
+>;
+export type ExportTasksQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Export tasks as CSV
+ */
+
+export function useExportTasks<
+  TData = Awaited<ReturnType<typeof exportTasks>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ExportTasksParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof exportTasks>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getExportTasksQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Export audit logs as CSV
+ */
+export const getExportAuditUrl = (params?: ExportAuditParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/reports/export/audit?${stringifiedParams}`
+    : `/api/reports/export/audit`;
+};
+
+export const exportAudit = async (
+  params?: ExportAuditParams,
+  options?: RequestInit,
+): Promise<string> => {
+  return customFetch<string>(getExportAuditUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getExportAuditQueryKey = (params?: ExportAuditParams) => {
+  return [`/api/reports/export/audit`, ...(params ? [params] : [])] as const;
+};
+
+export const getExportAuditQueryOptions = <
+  TData = Awaited<ReturnType<typeof exportAudit>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ExportAuditParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof exportAudit>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getExportAuditQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof exportAudit>>> = ({
+    signal,
+  }) => exportAudit(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof exportAudit>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ExportAuditQueryResult = NonNullable<
+  Awaited<ReturnType<typeof exportAudit>>
+>;
+export type ExportAuditQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Export audit logs as CSV
+ */
+
+export function useExportAudit<
+  TData = Awaited<ReturnType<typeof exportAudit>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ExportAuditParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof exportAudit>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getExportAuditQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Get dashboard summary stats

@@ -8,6 +8,26 @@ from ..utils import create_audit_log
 router = APIRouter(prefix="/settings", tags=["settings"])
 
 
+@router.get("/sso-config", response_model=schemas.SsoConfigOut)
+def get_sso_config(db: Session = Depends(get_db)):
+    settings = db.query(models.AppSettings).first()
+    if not settings:
+        settings = models.AppSettings()
+        db.add(settings)
+        db.commit()
+        db.refresh(settings)
+    return schemas.SsoConfigOut(
+        loginMode=settings.login_mode or "password",
+        ssoEnabled=settings.sso_enabled or False,
+        ssoProvider=settings.sso_provider,
+        ssoClientId=settings.sso_client_id,
+        ssoMetadataUrl=settings.sso_metadata_url,
+        ssoRedirectUrl=settings.sso_redirect_url,
+        appName=settings.app_name,
+        logoUrl=settings.logo_url,
+    )
+
+
 @router.get("", response_model=schemas.AppSettingsOut)
 def get_settings(current_user=Depends(get_current_user), db: Session = Depends(get_db)):
     settings = db.query(models.AppSettings).first()
@@ -36,6 +56,16 @@ def update_settings(
         "accentColor": "accent_color", "supportEmail": "support_email",
         "maxFileUploadMb": "max_file_upload_mb",
         "sessionTimeoutMinutes": "session_timeout_minutes",
+        "loginMode": "login_mode", "ssoEnabled": "sso_enabled",
+        "ssoProvider": "sso_provider", "ssoClientId": "sso_client_id",
+        "ssoClientSecret": "sso_client_secret", "ssoMetadataUrl": "sso_metadata_url",
+        "ssoRedirectUrl": "sso_redirect_url",
+        "landingQuoteText": "landing_quote_text",
+        "landingQuoteAuthor": "landing_quote_author",
+        "landingQuoteAuthorTitle": "landing_quote_author_title",
+        "powerbiEnabled": "powerbi_enabled", "powerbiWorkspaceId": "powerbi_workspace_id",
+        "powerbiReportId": "powerbi_report_id", "powerbiEmbedUrl": "powerbi_embed_url",
+        "powerbiAccessToken": "powerbi_access_token",
     }
     for k, v in body.model_dump(exclude_none=True).items():
         snake = field_map.get(k, k)
@@ -120,7 +150,21 @@ def _to_out(s: models.AppSettings) -> schemas.AppSettingsOut:
         primaryColor=s.primary_color, secondaryColor=s.secondary_color,
         accentColor=s.accent_color, theme=s.theme, supportEmail=s.support_email,
         maxFileUploadMb=s.max_file_upload_mb,
-        sessionTimeoutMinutes=s.session_timeout_minutes, updatedAt=s.updated_at,
+        sessionTimeoutMinutes=s.session_timeout_minutes,
+        loginMode=s.login_mode or "password",
+        ssoEnabled=s.sso_enabled or False,
+        ssoProvider=s.sso_provider,
+        ssoClientId=s.sso_client_id,
+        ssoMetadataUrl=s.sso_metadata_url,
+        ssoRedirectUrl=s.sso_redirect_url,
+        landingQuoteText=s.landing_quote_text,
+        landingQuoteAuthor=s.landing_quote_author,
+        landingQuoteAuthorTitle=s.landing_quote_author_title,
+        powerbiEnabled=s.powerbi_enabled or False,
+        powerbiWorkspaceId=s.powerbi_workspace_id,
+        powerbiReportId=s.powerbi_report_id,
+        powerbiEmbedUrl=s.powerbi_embed_url,
+        updatedAt=s.updated_at,
     )
 
 

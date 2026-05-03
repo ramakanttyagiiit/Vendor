@@ -188,6 +188,27 @@ paths:
               schema:
                 $ref: "#/components/schemas/User"
 
+  /users/invite:
+    post:
+      operationId: inviteUser
+      tags: [users]
+      summary: Invite a user by email
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteUserBody"
+      responses:
+        "201":
+          description: Invited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
   /users/{id}:
     get:
       operationId: getUser
@@ -1124,6 +1145,19 @@ paths:
                 $ref: "#/components/schemas/AuditLogListResponse"
 
   # ── SETTINGS ──────────────────────────────────────────────────────────────────
+  /settings/sso-config:
+    get:
+      operationId: getSsoConfig
+      tags: [settings]
+      summary: Get SSO/login configuration (public)
+      responses:
+        "200":
+          description: SSO config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SsoConfig"
+
   /settings:
     get:
       operationId: getSettings
@@ -1238,6 +1272,114 @@ paths:
       responses:
         "204":
           description: Deleted
+
+  # ── REPORTS ────────────────────────────────────────────────────────────────────
+  /reports/summary:
+    get:
+      operationId: getReportSummary
+      tags: [reports]
+      summary: Get report summary statistics
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Report summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSummary"
+
+  /reports/export/vendors:
+    get:
+      operationId: exportVendors
+      tags: [reports]
+      summary: Export vendors as CSV
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: date_from
+          in: query
+          schema:
+            type: string
+        - name: date_to
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: CSV file
+          content:
+            text/csv:
+              schema:
+                type: string
+
+  /reports/export/tasks:
+    get:
+      operationId: exportTasks
+      tags: [reports]
+      summary: Export tasks as CSV
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: priority
+          in: query
+          schema:
+            type: string
+        - name: date_from
+          in: query
+          schema:
+            type: string
+        - name: date_to
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: CSV file
+          content:
+            text/csv:
+              schema:
+                type: string
+
+  /reports/export/audit:
+    get:
+      operationId: exportAudit
+      tags: [reports]
+      summary: Export audit logs as CSV
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: entity_type
+          in: query
+          schema:
+            type: string
+        - name: date_from
+          in: query
+          schema:
+            type: string
+        - name: date_to
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: CSV file
+          content:
+            text/csv:
+              schema:
+                type: string
 
   # ── DASHBOARD ─────────────────────────────────────────────────────────────────
   /dashboard/summary:
@@ -1501,6 +1643,24 @@ components:
         - password
         - role
 
+    InviteUserBody:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+        departmentId:
+          type: ["integer", "null"]
+        tempPassword:
+          type: ["string", "null"]
+      required:
+        - name
+        - email
+        - role
+
     UpdateUserBody:
       type: object
       properties:
@@ -1514,6 +1674,41 @@ components:
           type: string
         avatarUrl:
           type: ["string", "null"]
+
+    ReportSummary:
+      type: object
+      properties:
+        totalVendors:
+          type: integer
+        approvedVendors:
+          type: integer
+        pendingVendors:
+          type: integer
+        rejectedVendors:
+          type: integer
+        totalTasks:
+          type: integer
+        completedTasks:
+          type: integer
+        overdueTasks:
+          type: integer
+        slaBreachedTasks:
+          type: integer
+        avgTaskCompletionDays:
+          type: number
+        totalAuditEvents:
+          type: integer
+      required:
+        - totalVendors
+        - approvedVendors
+        - pendingVendors
+        - rejectedVendors
+        - totalTasks
+        - completedTasks
+        - overdueTasks
+        - slaBreachedTasks
+        - avgTaskCompletionDays
+        - totalAuditEvents
 
     # ── VENDOR ──────────────────────────────────────────────────────────────────
     Vendor:
@@ -2184,6 +2379,30 @@ components:
         - meta
 
     # ── SETTINGS ────────────────────────────────────────────────────────────────
+    SsoConfig:
+      type: object
+      properties:
+        loginMode:
+          type: string
+        ssoEnabled:
+          type: boolean
+        ssoProvider:
+          type: ["string", "null"]
+        ssoClientId:
+          type: ["string", "null"]
+        ssoMetadataUrl:
+          type: ["string", "null"]
+        ssoRedirectUrl:
+          type: ["string", "null"]
+        appName:
+          type: string
+        logoUrl:
+          type: ["string", "null"]
+      required:
+        - loginMode
+        - ssoEnabled
+        - appName
+
     AppSettings:
       type: object
       properties:
@@ -2210,6 +2429,32 @@ components:
           type: integer
         sessionTimeoutMinutes:
           type: integer
+        loginMode:
+          type: string
+        ssoEnabled:
+          type: boolean
+        ssoProvider:
+          type: ["string", "null"]
+        ssoClientId:
+          type: ["string", "null"]
+        ssoMetadataUrl:
+          type: ["string", "null"]
+        ssoRedirectUrl:
+          type: ["string", "null"]
+        landingQuoteText:
+          type: ["string", "null"]
+        landingQuoteAuthor:
+          type: ["string", "null"]
+        landingQuoteAuthorTitle:
+          type: ["string", "null"]
+        powerbiEnabled:
+          type: boolean
+        powerbiWorkspaceId:
+          type: ["string", "null"]
+        powerbiReportId:
+          type: ["string", "null"]
+        powerbiEmbedUrl:
+          type: ["string", "null"]
         updatedAt:
           type: string
           format: date-time
@@ -2222,6 +2467,9 @@ components:
         - theme
         - maxFileUploadMb
         - sessionTimeoutMinutes
+        - loginMode
+        - ssoEnabled
+        - powerbiEnabled
         - updatedAt
 
     UpdateSettingsBody:
@@ -2247,6 +2495,36 @@ components:
           type: integer
         sessionTimeoutMinutes:
           type: integer
+        loginMode:
+          type: string
+        ssoEnabled:
+          type: boolean
+        ssoProvider:
+          type: string
+        ssoClientId:
+          type: string
+        ssoClientSecret:
+          type: string
+        ssoMetadataUrl:
+          type: string
+        ssoRedirectUrl:
+          type: string
+        landingQuoteText:
+          type: string
+        landingQuoteAuthor:
+          type: string
+        landingQuoteAuthorTitle:
+          type: string
+        powerbiEnabled:
+          type: boolean
+        powerbiWorkspaceId:
+          type: string
+        powerbiReportId:
+          type: string
+        powerbiEmbedUrl:
+          type: string
+        powerbiAccessToken:
+          type: string
 
     SlaConfig:
       type: object
