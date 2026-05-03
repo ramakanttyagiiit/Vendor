@@ -1,0 +1,173 @@
+import os
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from .database import engine, Base
+from . import models
+from .routers import auth, users, vendors, forms, tasks, departments, notifications, audit, settings, dashboard
+from .auth import hash_password
+
+
+def seed_initial_data():
+    from sqlalchemy.orm import Session
+    from .utils import create_audit_log
+
+    db = Session(bind=engine)
+    try:
+        # Seed app settings
+        existing_settings = db.query(models.AppSettings).first()
+        if not existing_settings:
+            app_settings = models.AppSettings()
+            db.add(app_settings)
+            db.flush()
+
+        # Seed default SLA config
+        if not db.query(models.SlaConfig).first():
+            sla = models.SlaConfig(
+                name="Default Global SLA",
+                config_type="global",
+                vendor_response_days=7,
+                ops_review_days=3,
+                legal_review_days=5,
+                subtask_days=3,
+                is_default=True,
+            )
+            db.add(sla)
+            db.flush()
+
+        # Seed super admin
+        if not db.query(models.User).filter(models.User.email == "admin@vendoraflow.com").first():
+            admin = models.User(
+                name="Super Admin",
+                email="admin@vendoraflow.com",
+                password_hash=hash_password("Admin@123"),
+                role="super_admin",
+                status="active",
+            )
+            db.add(admin)
+            db.flush()
+
+            # Seed departments
+            dept_names = ["Operations", "Legal", "Finance", "Security", "IT"]
+            dept_map = {}
+            for name in dept_names:
+                dept = models.Department(name=name)
+                db.add(dept)
+                db.flush()
+                dept_map[name] = dept
+
+            # Seed sample users
+            roles_depts = [
+                ("Ops Manager", "ops@vendoraflow.com", "ops_team", "Operations"),
+                ("Legal Head", "legal@vendoraflow.com", "legal", "Legal"),
+                ("Finance Head", "finance@vendoraflow.com", "finance", "Finance"),
+                ("Security Lead", "security@vendoraflow.com", "security", "Security"),
+                ("IT Head", "it@vendoraflow.com", "it", "IT"),
+            ]
+            for name, email, role, dept_name in roles_depts:
+                u = models.User(
+                    name=name, email=email,
+                    password_hash=hash_password("Pass@123"),
+                    role=role, status="active",
+                    department_id=dept_map[dept_name].id,
+                )
+                db.add(u)
+            db.flush()
+
+            # Seed sample vendors
+            vendors_data = [
+                ("TechCorp Solutions Pvt Ltd", "GSTIN1234567890", "PAN1234F", "Rajesh Kumar", "rajesh@techcorp.com", "9876543210", "preferred"),
+                ("LogiTrans Services Ltd", "GSTIN0987654321", "PAN5678G", "Priya Sharma", "priya@logitrans.com", "9812345678", "existing"),
+                ("InfraBuilders Co", "GSTIN1122334455", "PAN9012H", "Amit Patel", "amit@infrabuilders.com", "9823456789", "new"),
+            ]
+            for cname, gst, pan, contact, email, phone, category in vendors_data:
+                from .utils import generate_vendor_id
+                vid = generate_vendor_id(db)
+                v = models.Vendor(
+                    vendor_id=vid, company_name=cname, gst=gst, pan=pan,
+                    contact_person=contact, email=email, phone=phone,
+                    category=category,
+                    approval_status="approved" if category == "preferred" else "pending",
+                    approval_step="completed" if category == "preferred" else "ops",
+                )
+                db.add(v)
+            db.flush()
+
+            # Seed sample forms
+            sample_form = models.Form(
+                name="Vendor KYC Form",
+                description="Standard KYC verification form for all vendors",
+                template_type="kyc",
+                version=1,
+                is_published=True,
+                fields=[
+                    {"id": "f1", "type": "text", "label": "Legal Business Name", "required": True, "order": 1},
+                    {"id": "f2", "type": "text", "label": "PAN Number", "required": True, "order": 2},
+                    {"id": "f3", "type": "text", "label": "GST Number", "required": True, "order": 3},
+                    {"id": "f4", "type": "dropdown", "label": "Business Type", "required": True, "options": ["Private Limited", "LLP", "Proprietorship", "Partnership"], "order": 4},
+                    {"id": "f5", "type": "date", "label": "Date of Incorporation", "required": True, "order": 5},
+                    {"id": "f6", "type": "file_upload", "label": "GST Certificate", "required": True, "order": 6},
+                    {"id": "f7", "type": "file_upload", "label": "PAN Card", "required": True, "order": 7},
+                    {"id": "f8", "type": "textarea", "label": "Additional Remarks", "required": False, "order": 8},
+                ],
+                created_by=admin.id,
+            )
+            db.add(sample_form)
+            db.flush()
+
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        print(f"Seeding error (non-fatal): {e}")
+    finally:
+        db.close()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Create all tables on startup
+    Base.metadata.create_all(bind=engine)
+    seed_initial_data()
+    yield
+
+
+app = FastAPI(
+    title="VendoraFlow API",
+    description="Vendor Onboarding & Task Lifecycle Management",
+    version="1.0.0",
+    root_path="/api",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    return JSONResponse(status_code=500, content={"error": str(exc)})
+
+
+# Register routers
+app.include_router(auth.router)
+app.include_router(users.router)
+app.include_router(vendors.router)
+app.include_router(forms.router)
+app.include_router(tasks.router)
+app.include_router(departments.router)
+app.include_router(notifications.router)
+app.include_router(audit.router)
+app.include_router(settings.router)
+app.include_router(dashboard.router)
+
+
+@app.get("/healthz")
+def health_check():
+    return {"status": "ok"}

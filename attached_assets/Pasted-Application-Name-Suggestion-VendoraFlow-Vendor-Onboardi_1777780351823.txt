@@ -1,0 +1,160 @@
+Application Name Suggestion: VendoraFlow – Vendor Onboarding & Task Lifecycle Management
+
+1. Core Modules
+A. Vendor Management
+
+Vendor Onboarding
+Registration form (Company Name, PAN/GST, Contact Person, Email, Phone, Address, Bank Details, etc.)
+Document Upload (GST Certificate, PAN, Bank Proof, MSME, etc.)
+Vendor Categorization: New / Existing / Blacklisted / Preferred
+Approval Workflow (Ops → Legal → Finance)
+Auto-generation of Vendor ID (e.g., VEND-2026-0001)
+
+Vendor Profile
+Dashboard with active tasks, completed tasks, performance score
+Document Vault
+Communication History
+
+
+B. Task & Form Management
+
+Dynamic Form Builder (Most Important Feature)
+Drag & Drop Form Builder
+Field Types: Text, Number, Date, Dropdown, Radio, Checkbox, File Upload, Signature, Table, Conditional Logic, Section Header, etc.
+Form Versioning
+Form Templates Library (Onboarding, Audit, Compliance, KYC, etc.)
+Assign Form to Task
+
+Task Creation
+Create Task → Select Vendor(s) or Vendor Group
+Assign Form(s) to Task
+Set Priority, Due Date, SLA Configuration
+Task can be assigned to:
+Single Vendor
+Multiple Vendors
+Vendor Group (e.g., All Logistics Vendors)
+
+
+
+C. Task Lifecycle & Workflow
+Task Status Flow:
+
+Draft
+Assigned to Vendor → Email + Link sent
+Pending with Vendor (In Progress)
+Submitted by Vendor → Pending with Ops
+Ops Review → Approve / Reject with Comments
+If Rejected → Back to Vendor with remarks
+If Approved → Move to Legal Review
+
+Legal Review → Approve / Reject
+Main Task Approved → Auto-create Sub-Tasks
+Sub-Tasks Assignment:
+Security Team
+IT Team
+Finance Team
+Any other custom department
+
+All Sub-Tasks Closed → Main Task Closed
+
+
+2. Key Features Implementation
+Dynamic SLA Management
+
+SLA Configuration at multiple levels:
+Global Default SLA
+Task Type based SLA
+Vendor Category based SLA
+Form Type based SLA
+
+SLA Stages:
+Vendor Response SLA (e.g., 7 days)
+Ops Review SLA (3 days)
+Legal Review SLA (5 days)
+Sub-task SLA (per department)
+
+Reminder System:
+Email + In-app notification at:
+50% of SLA consumed
+80% of SLA consumed
+SLA Breached (10 days & 15 days as you mentioned)
+
+Escalation to Manager / Department Head on breach
+
+
+Audit Trail (Full History)
+
+Every action logged with:
+User (Name + Role)
+Timestamp
+Action (Created, Assigned, Submitted, Approved, Rejected, Commented, Status Changed)
+Old Value → New Value (for changes)
+IP Address & Device Info (optional)
+
+
+Email & Notification System
+
+Vendor gets email with magic link or login + direct task link
+Notifications for:
+Task Assigned
+Task Rejected (with reason)
+SLA Reminder
+Task Approved
+Sub-task Assigned
+
+
+
+3. Additional Recommended Features
+
+Vendor Portal (Separate lightweight frontend for vendors)
+Clean, mobile-friendly interface
+Only sees their assigned tasks
+Progress tracker
+
+Role-Based Access Control (RBAC) + Department-wise Access
+Super Admin
+Ops Team
+Legal
+Security
+IT
+Finance
+Vendor (limited access)
+
+Vendor Performance Dashboard
+On-time submission rate
+Rejection rate
+Average completion time
+Quality Score
+
+Bulk Operations
+Bulk assign tasks to multiple vendors
+Bulk upload vendors via Excel/CSV
+
+Analytics & Reporting
+Task completion trends
+SLA compliance report
+Department-wise pending tasks
+Vendor-wise aging report
+
+Task Comments & @Mentions
+Document Versioning in tasks
+Integration Ready:
+SSO (Google, Microsoft, Okta)
+ERP/SAP integration (future)
+WhatsApp Business API for reminders (optional)
+
+Offline Support for field vendors (Progressive Web App)
+Task Templates for recurring activities
+
+
+4. Tech Stack Recommendation (Modern & Scalable)
+Backend: Node.js (NestJS) or Python (Django/FastAPI)
+Frontend: React.js + TypeScript (Admin) + Next.js
+Vendor Portal: React.js or Next.js (lighter)
+Database: PostgreSQL (with JSONB for dynamic forms)
+Form Builder: React Form Builder or custom with react-dnd
+File Storage: AWS S3 / MinIO
+Authentication: JWT + Refresh Tokens + Role-based guards
+Real-time: Socket.io or Supabase Realtime
+Task Queue: BullMQ / Celery (for reminders & emails)
+Deployment: Docker + Kubernetes (future) / AWS

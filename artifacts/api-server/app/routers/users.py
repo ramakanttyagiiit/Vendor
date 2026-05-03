@@ -1,0 +1,130 @@
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
+from typing import Optional
+from .. import models, schemas
+from ..auth import get_current_user, hash_password, require_roles
+from ..database import get_db
+from ..utils import create_audit_log, paginate
+
+router = APIRouter(prefix="/users", tags=["users"])
+
+
+@router.get("", response_model=schemas.UserListResponse)
+def list_users(
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+    role: Optional[str] = None,
+    department_id: Optional[int] = None,
+    search: Optional[str] = None,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    q = db.query(models.User)
+    if role:
+        q = q.filter(models.User.role == role)
+    if department_id:
+        q = q.filter(models.User.department_id == department_id)
+    if search:
+        q = q.filter(
+            models.User.name.ilike(f"%{search}%") |
+            models.User.email.ilike(f"%{search}%")
+        )
+    total = q.count()
+    users = q.offset((page - 1) * limit).limit(limit).all()
+    dept_map = _get_dept_map(db)
+    data = [_build_user_out(u, dept_map.get(u.department_id)) for u in users]
+    return {"data": data, "meta": paginate(total, page, limit)}
+
+
+@router.post("", response_model=schemas.UserOut, status_code=201)
+def create_user(
+    body: schemas.CreateUserBody,
+    current_user: models.User = Depends(require_roles("super_admin", "ops_team")),
+    db: Session = Depends(get_db),
+):
+    existing = db.query(models.User).filter(models.User.email == body.email).first()
+    if existing:
+        raise HTTPException(status_code=400, detail="Email already registered")
+    user = models.User(
+        name=body.name,
+        email=body.email,
+        password_hash=hash_password(body.password),
+        role=body.role,
+        department_id=body.departmentId,
+    )
+    db.add(user)
+    db.flush()
+    create_audit_log(db, "user", user.id, "created", current_user.id, description=f"User {user.name} created")
+    db.commit()
+    db.refresh(user)
+    dept_map = _get_dept_map(db)
+    return _build_user_out(user, dept_map.get(user.department_id))
+
+
+@router.get("/{id}", response_model=schemas.UserOut)
+def get_user(
+    id: int,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    user = _get_or_404(db, id)
+    dept_map = _get_dept_map(db)
+    return _build_user_out(user, dept_map.get(user.department_id))
+
+
+@router.patch("/{id}", response_model=schemas.UserOut)
+def update_user(
+    id: int,
+    body: schemas.UpdateUserBody,
+    current_user: models.User = Depends(require_roles("super_admin")),
+    db: Session = Depends(get_db),
+):
+    user = _get_or_404(db, id)
+    for field, val in body.model_dump(exclude_none=True).items():
+        snake = _camel_to_snake(field)
+        setattr(user, snake, val)
+    create_audit_log(db, "user", user.id, "updated", current_user.id, description=f"User {user.name} updated")
+    db.commit()
+    db.refresh(user)
+    dept_map = _get_dept_map(db)
+    return _build_user_out(user, dept_map.get(user.department_id))
+
+
+@router.delete("/{id}", status_code=204)
+def delete_user(
+    id: int,
+    current_user: models.User = Depends(require_roles("super_admin")),
+    db: Session = Depends(get_db),
+):
+    user = _get_or_404(db, id)
+    if user.id == current_user.id:
+        raise HTTPException(status_code=400, detail="Cannot delete own account")
+    db.delete(user)
+    db.commit()
+
+
+def _get_or_404(db: Session, id: int) -> models.User:
+    user = db.query(models.User).filter(models.User.id == id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return user
+
+
+def _get_dept_map(db: Session) -> dict:
+    depts = db.query(models.Department).all()
+    return {d.id: d for d in depts}
+
+
+def _build_user_out(user: models.User, dept) -> schemas.UserOut:
+    return schemas.UserOut(
+        id=user.id, name=user.name, email=user.email, role=user.role,
+        departmentId=user.department_id,
+        departmentName=dept.name if dept else None,
+        status=user.status, avatarUrl=user.avatar_url, createdAt=user.created_at,
+    )
+
+
+def _camel_to_snake(name: str) -> str:
+    import re
+    s1 = re.sub('(.)([A-Z][a-z]+)', r'\1_\2', name)
+    return re.sub('([a-z0-9])([A-Z])', r'\1_\2', s1).lower()

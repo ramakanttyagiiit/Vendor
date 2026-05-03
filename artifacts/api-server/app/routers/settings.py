@@ -1,0 +1,135 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+from .. import models, schemas
+from ..auth import get_current_user, require_roles
+from ..database import get_db
+from ..utils import create_audit_log
+
+router = APIRouter(prefix="/settings", tags=["settings"])
+
+
+@router.get("", response_model=schemas.AppSettingsOut)
+def get_settings(current_user=Depends(get_current_user), db: Session = Depends(get_db)):
+    settings = db.query(models.AppSettings).first()
+    if not settings:
+        settings = models.AppSettings()
+        db.add(settings)
+        db.commit()
+        db.refresh(settings)
+    return _to_out(settings)
+
+
+@router.patch("", response_model=schemas.AppSettingsOut)
+def update_settings(
+    body: schemas.UpdateSettingsBody,
+    current_user: models.User = Depends(require_roles("super_admin")),
+    db: Session = Depends(get_db),
+):
+    settings = db.query(models.AppSettings).first()
+    if not settings:
+        settings = models.AppSettings()
+        db.add(settings)
+        db.flush()
+    field_map = {
+        "appName": "app_name", "logoUrl": "logo_url", "faviconUrl": "favicon_url",
+        "primaryColor": "primary_color", "secondaryColor": "secondary_color",
+        "accentColor": "accent_color", "supportEmail": "support_email",
+        "maxFileUploadMb": "max_file_upload_mb",
+        "sessionTimeoutMinutes": "session_timeout_minutes",
+    }
+    for k, v in body.model_dump(exclude_none=True).items():
+        snake = field_map.get(k, k)
+        setattr(settings, snake, v)
+    create_audit_log(db, "settings", settings.id, "updated", current_user.id,
+                     description="Application settings updated")
+    db.commit()
+    db.refresh(settings)
+    return _to_out(settings)
+
+
+@router.get("/sla", response_model=list)
+def list_sla_configs(current_user=Depends(get_current_user), db: Session = Depends(get_db)):
+    configs = db.query(models.SlaConfig).order_by(models.SlaConfig.created_at.desc()).all()
+    return [_sla_out(c) for c in configs]
+
+
+@router.post("/sla", response_model=schemas.SlaConfigOut, status_code=201)
+def create_sla_config(
+    body: schemas.CreateSlaConfigBody,
+    current_user: models.User = Depends(require_roles("super_admin", "ops_team")),
+    db: Session = Depends(get_db),
+):
+    if body.isDefault:
+        db.query(models.SlaConfig).filter(models.SlaConfig.is_default == True).update({"is_default": False})
+    config = models.SlaConfig(
+        name=body.name, config_type=body.configType,
+        vendor_response_days=body.vendorResponseDays, ops_review_days=body.opsReviewDays,
+        legal_review_days=body.legalReviewDays, subtask_days=body.subtaskDays,
+        reminder_at_50_percent=body.reminderAt50Percent, reminder_at_80_percent=body.reminderAt80Percent,
+        escalate_on_breach=body.escalateOnBreach, is_default=body.isDefault,
+    )
+    db.add(config)
+    db.commit()
+    db.refresh(config)
+    return _sla_out(config)
+
+
+@router.patch("/sla/{id}", response_model=schemas.SlaConfigOut)
+def update_sla_config(
+    id: int,
+    body: schemas.UpdateSlaConfigBody,
+    current_user: models.User = Depends(require_roles("super_admin", "ops_team")),
+    db: Session = Depends(get_db),
+):
+    config = db.query(models.SlaConfig).filter(models.SlaConfig.id == id).first()
+    if not config:
+        raise HTTPException(status_code=404, detail="SLA config not found")
+    field_map = {
+        "vendorResponseDays": "vendor_response_days", "opsReviewDays": "ops_review_days",
+        "legalReviewDays": "legal_review_days", "subtaskDays": "subtask_days",
+        "reminderAt50Percent": "reminder_at_50_percent", "reminderAt80Percent": "reminder_at_80_percent",
+        "escalateOnBreach": "escalate_on_breach", "isDefault": "is_default",
+    }
+    updates = body.model_dump(exclude_none=True)
+    if updates.get("isDefault"):
+        db.query(models.SlaConfig).filter(models.SlaConfig.id != id).update({"is_default": False})
+    for k, v in updates.items():
+        snake = field_map.get(k, k)
+        setattr(config, snake, v)
+    db.commit()
+    db.refresh(config)
+    return _sla_out(config)
+
+
+@router.delete("/sla/{id}", status_code=204)
+def delete_sla_config(
+    id: int,
+    current_user: models.User = Depends(require_roles("super_admin")),
+    db: Session = Depends(get_db),
+):
+    config = db.query(models.SlaConfig).filter(models.SlaConfig.id == id).first()
+    if not config:
+        raise HTTPException(status_code=404, detail="SLA config not found")
+    db.delete(config)
+    db.commit()
+
+
+def _to_out(s: models.AppSettings) -> schemas.AppSettingsOut:
+    return schemas.AppSettingsOut(
+        id=s.id, appName=s.app_name, logoUrl=s.logo_url, faviconUrl=s.favicon_url,
+        primaryColor=s.primary_color, secondaryColor=s.secondary_color,
+        accentColor=s.accent_color, theme=s.theme, supportEmail=s.support_email,
+        maxFileUploadMb=s.max_file_upload_mb,
+        sessionTimeoutMinutes=s.session_timeout_minutes, updatedAt=s.updated_at,
+    )
+
+
+def _sla_out(c: models.SlaConfig) -> schemas.SlaConfigOut:
+    return schemas.SlaConfigOut(
+        id=c.id, name=c.name, configType=c.config_type,
+        vendorResponseDays=c.vendor_response_days, opsReviewDays=c.ops_review_days,
+        legalReviewDays=c.legal_review_days, subtaskDays=c.subtask_days,
+        reminderAt50Percent=c.reminder_at_50_percent, reminderAt80Percent=c.reminder_at_80_percent,
+        escalateOnBreach=c.escalate_on_breach, isDefault=c.is_default,
+        createdAt=c.created_at,
+    )

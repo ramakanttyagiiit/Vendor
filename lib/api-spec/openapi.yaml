@@ -1,22 +1,30 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: VendoraFlow - Vendor Onboarding & Task Lifecycle Management API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
-    description: Health operations
+  - name: auth
+  - name: users
+  - name: vendors
+  - name: forms
+  - name: tasks
+  - name: departments
+  - name: notifications
+  - name: audit
+  - name: settings
+  - name: dashboard
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,7 +32,1323 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ── AUTH ─────────────────────────────────────────────────────────────────────
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginBody"
+      responses:
+        "200":
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/refresh:
+    post:
+      operationId: refreshToken
+      tags: [auth]
+      summary: Refresh access token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshTokenBody"
+      responses:
+        "200":
+          description: New tokens
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Logout
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /auth/change-password:
+    post:
+      operationId: changePassword
+      tags: [auth]
+      summary: Change password
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordBody"
+      responses:
+        "200":
+          description: Password changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  # ── USERS ─────────────────────────────────────────────────────────────────────
+  /users:
+    get:
+      operationId: listUsers
+      tags: [users]
+      summary: List users
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: role
+          in: query
+          schema:
+            type: string
+        - name: department_id
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserListResponse"
+
+    post:
+      operationId: createUser
+      tags: [users]
+      summary: Create user
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /users/{id}:
+    get:
+      operationId: getUser
+      tags: [users]
+      summary: Get user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: User
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+    patch:
+      operationId: updateUser
+      tags: [users]
+      summary: Update user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+    delete:
+      operationId: deleteUser
+      tags: [users]
+      summary: Delete user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ── VENDORS ───────────────────────────────────────────────────────────────────
+  /vendors:
+    get:
+      operationId: listVendors
+      tags: [vendors]
+      summary: List vendors
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Vendor list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorListResponse"
+
+    post:
+      operationId: createVendor
+      tags: [vendors]
+      summary: Create / register vendor
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateVendorBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vendor"
+
+  /vendors/{id}:
+    get:
+      operationId: getVendor
+      tags: [vendors]
+      summary: Get vendor
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Vendor detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vendor"
+
+    patch:
+      operationId: updateVendor
+      tags: [vendors]
+      summary: Update vendor
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateVendorBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vendor"
+
+    delete:
+      operationId: deleteVendor
+      tags: [vendors]
+      summary: Delete vendor
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /vendors/{id}/approve:
+    post:
+      operationId: approveVendor
+      tags: [vendors]
+      summary: Approve vendor onboarding step
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApproveVendorBody"
+      responses:
+        "200":
+          description: Approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vendor"
+
+  /vendors/{id}/reject:
+    post:
+      operationId: rejectVendor
+      tags: [vendors]
+      summary: Reject vendor
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RejectBody"
+      responses:
+        "200":
+          description: Rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vendor"
+
+  /vendors/{id}/documents:
+    get:
+      operationId: listVendorDocuments
+      tags: [vendors]
+      summary: List vendor documents
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Documents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VendorDocument"
+
+    post:
+      operationId: uploadVendorDocument
+      tags: [vendors]
+      summary: Upload vendor document
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadDocumentBody"
+      responses:
+        "201":
+          description: Uploaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorDocument"
+
+  /vendors/{id}/performance:
+    get:
+      operationId: getVendorPerformance
+      tags: [vendors]
+      summary: Get vendor performance metrics
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Performance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorPerformance"
+
+  # ── FORMS ─────────────────────────────────────────────────────────────────────
+  /forms:
+    get:
+      operationId: listForms
+      tags: [forms]
+      summary: List forms
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: template_type
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Forms list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormListResponse"
+
+    post:
+      operationId: createForm
+      tags: [forms]
+      summary: Create form
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFormBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Form"
+
+  /forms/{id}:
+    get:
+      operationId: getForm
+      tags: [forms]
+      summary: Get form
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Form
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Form"
+
+    patch:
+      operationId: updateForm
+      tags: [forms]
+      summary: Update form
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateFormBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Form"
+
+    delete:
+      operationId: deleteForm
+      tags: [forms]
+      summary: Delete form
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /forms/{id}/publish:
+    post:
+      operationId: publishForm
+      tags: [forms]
+      summary: Publish form version
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Published
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Form"
+
+  # ── TASKS ─────────────────────────────────────────────────────────────────────
+  /tasks:
+    get:
+      operationId: listTasks
+      tags: [tasks]
+      summary: List tasks
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: priority
+          in: query
+          schema:
+            type: string
+        - name: vendor_id
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: assigned_to_me
+          in: query
+          schema:
+            type: boolean
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Task list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskListResponse"
+
+    post:
+      operationId: createTask
+      tags: [tasks]
+      summary: Create task
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTaskBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+
+  /tasks/{id}:
+    get:
+      operationId: getTask
+      tags: [tasks]
+      summary: Get task detail
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+
+    patch:
+      operationId: updateTask
+      tags: [tasks]
+      summary: Update task
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTaskBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+
+    delete:
+      operationId: deleteTask
+      tags: [tasks]
+      summary: Delete task
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /tasks/{id}/submit:
+    post:
+      operationId: submitTask
+      tags: [tasks]
+      summary: Vendor submits task
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitTaskBody"
+      responses:
+        "200":
+          description: Submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+
+  /tasks/{id}/approve:
+    post:
+      operationId: approveTask
+      tags: [tasks]
+      summary: Ops / Legal approves task
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApproveTaskBody"
+      responses:
+        "200":
+          description: Approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+
+  /tasks/{id}/reject:
+    post:
+      operationId: rejectTask
+      tags: [tasks]
+      summary: Reject task with remarks
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RejectBody"
+      responses:
+        "200":
+          description: Rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+
+  /tasks/{id}/comments:
+    get:
+      operationId: listTaskComments
+      tags: [tasks]
+      summary: List task comments
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Comments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TaskComment"
+
+    post:
+      operationId: createTaskComment
+      tags: [tasks]
+      summary: Add comment to task
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCommentBody"
+      responses:
+        "201":
+          description: Comment added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskComment"
+
+  /tasks/{id}/subtasks:
+    get:
+      operationId: listSubtasks
+      tags: [tasks]
+      summary: List subtasks of a task
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Subtasks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Task"
+
+  /tasks/{id}/audit:
+    get:
+      operationId: getTaskAudit
+      tags: [tasks]
+      summary: Get audit trail for task
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Audit trail
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditLog"
+
+  # ── DEPARTMENTS ───────────────────────────────────────────────────────────────
+  /departments:
+    get:
+      operationId: listDepartments
+      tags: [departments]
+      summary: List departments
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Departments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Department"
+
+    post:
+      operationId: createDepartment
+      tags: [departments]
+      summary: Create department
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDepartmentBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Department"
+
+  /departments/{id}:
+    patch:
+      operationId: updateDepartment
+      tags: [departments]
+      summary: Update department
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDepartmentBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Department"
+
+    delete:
+      operationId: deleteDepartment
+      tags: [departments]
+      summary: Delete department
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ── NOTIFICATIONS ─────────────────────────────────────────────────────────────
+  /notifications:
+    get:
+      operationId: listNotifications
+      tags: [notifications]
+      summary: List notifications for current user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: unread_only
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Notifications
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationListResponse"
+
+  /notifications/{id}/read:
+    post:
+      operationId: markNotificationRead
+      tags: [notifications]
+      summary: Mark notification as read
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Marked read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Notification"
+
+  /notifications/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      tags: [notifications]
+      summary: Mark all notifications as read
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: All read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  # ── AUDIT ─────────────────────────────────────────────────────────────────────
+  /audit:
+    get:
+      operationId: listAuditLogs
+      tags: [audit]
+      summary: List audit logs
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: entity_type
+          in: query
+          schema:
+            type: string
+        - name: entity_id
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: user_id
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: action
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Audit logs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditLogListResponse"
+
+  # ── SETTINGS ──────────────────────────────────────────────────────────────────
+  /settings:
+    get:
+      operationId: getSettings
+      tags: [settings]
+      summary: Get application settings
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppSettings"
+
+    patch:
+      operationId: updateSettings
+      tags: [settings]
+      summary: Update application settings (Admin only)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSettingsBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppSettings"
+
+  /settings/sla:
+    get:
+      operationId: listSlaConfigs
+      tags: [settings]
+      summary: List SLA configurations
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: SLA configs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SlaConfig"
+
+    post:
+      operationId: createSlaConfig
+      tags: [settings]
+      summary: Create SLA configuration
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSlaConfigBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SlaConfig"
+
+  /settings/sla/{id}:
+    patch:
+      operationId: updateSlaConfig
+      tags: [settings]
+      summary: Update SLA configuration
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSlaConfigBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SlaConfig"
+
+    delete:
+      operationId: deleteSlaConfig
+      tags: [settings]
+      summary: Delete SLA configuration
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ── DASHBOARD ─────────────────────────────────────────────────────────────────
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get dashboard summary stats
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/task-trends:
+    get:
+      operationId: getTaskTrends
+      tags: [dashboard]
+      summary: Task completion trends (last 30 days)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Trends
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TrendDataPoint"
+
+  /dashboard/sla-compliance:
+    get:
+      operationId: getSlaCompliance
+      tags: [dashboard]
+      summary: SLA compliance report
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: SLA compliance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SlaComplianceReport"
+
+  /dashboard/department-tasks:
+    get:
+      operationId: getDepartmentTaskStats
+      tags: [dashboard]
+      summary: Department-wise pending task counts
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Dept stats
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DepartmentTaskStat"
+
+  /dashboard/recent-activity:
+    get:
+      operationId: getRecentActivity
+      tags: [dashboard]
+      summary: Recent activity feed
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Recent activity
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditLog"
+
+  /dashboard/vendor-stats:
+    get:
+      operationId: getVendorStats
+      tags: [dashboard]
+      summary: Vendor category breakdown
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Vendor stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorStats"
+
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
   schemas:
     HealthStatus:
       type: object
@@ -34,3 +1358,1123 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    MessageResponse:
+      type: object
+      properties:
+        message:
+          type: string
+      required:
+        - message
+
+    PaginationMeta:
+      type: object
+      properties:
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+        totalPages:
+          type: integer
+      required:
+        - total
+        - page
+        - limit
+        - totalPages
+
+    # ── AUTH ────────────────────────────────────────────────────────────────────
+    LoginBody:
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+      required:
+        - email
+        - password
+
+    RefreshTokenBody:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+      required:
+        - refreshToken
+
+    ChangePasswordBody:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+        newPassword:
+          type: string
+      required:
+        - currentPassword
+        - newPassword
+
+    AuthResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        user:
+          $ref: "#/components/schemas/User"
+      required:
+        - accessToken
+        - refreshToken
+        - user
+
+    # ── USER ────────────────────────────────────────────────────────────────────
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [super_admin, ops_team, legal, security, it, finance, vendor]
+        departmentId:
+          type: ["integer", "null"]
+        departmentName:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [active, inactive, suspended]
+        avatarUrl:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - email
+        - role
+        - status
+        - createdAt
+
+    UserListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/User"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+      required:
+        - data
+        - meta
+
+    CreateUserBody:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        password:
+          type: string
+        role:
+          type: string
+        departmentId:
+          type: ["integer", "null"]
+      required:
+        - name
+        - email
+        - password
+        - role
+
+    UpdateUserBody:
+      type: object
+      properties:
+        name:
+          type: string
+        role:
+          type: string
+        departmentId:
+          type: ["integer", "null"]
+        status:
+          type: string
+        avatarUrl:
+          type: ["string", "null"]
+
+    # ── VENDOR ──────────────────────────────────────────────────────────────────
+    Vendor:
+      type: object
+      properties:
+        id:
+          type: integer
+        vendorId:
+          type: string
+        companyName:
+          type: string
+        pan:
+          type: ["string", "null"]
+        gst:
+          type: ["string", "null"]
+        contactPerson:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        address:
+          type: ["string", "null"]
+        bankName:
+          type: ["string", "null"]
+        bankAccountNumber:
+          type: ["string", "null"]
+        bankIfsc:
+          type: ["string", "null"]
+        category:
+          type: string
+          enum: [new, existing, blacklisted, preferred]
+        approvalStatus:
+          type: string
+          enum: [pending, ops_review, legal_review, approved, rejected]
+        approvalStep:
+          type: string
+          enum: [ops, legal, finance, completed]
+        performanceScore:
+          type: ["number", "null"]
+        notes:
+          type: ["string", "null"]
+        userId:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - vendorId
+        - companyName
+        - contactPerson
+        - email
+        - phone
+        - category
+        - approvalStatus
+        - approvalStep
+        - createdAt
+        - updatedAt
+
+    VendorListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Vendor"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+      required:
+        - data
+        - meta
+
+    CreateVendorBody:
+      type: object
+      properties:
+        companyName:
+          type: string
+        pan:
+          type: string
+        gst:
+          type: string
+        contactPerson:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        bankName:
+          type: string
+        bankAccountNumber:
+          type: string
+        bankIfsc:
+          type: string
+        category:
+          type: string
+        notes:
+          type: string
+      required:
+        - companyName
+        - contactPerson
+        - email
+        - phone
+
+    UpdateVendorBody:
+      type: object
+      properties:
+        companyName:
+          type: string
+        pan:
+          type: string
+        gst:
+          type: string
+        contactPerson:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        bankName:
+          type: string
+        bankAccountNumber:
+          type: string
+        bankIfsc:
+          type: string
+        category:
+          type: string
+        notes:
+          type: string
+
+    ApproveVendorBody:
+      type: object
+      properties:
+        comments:
+          type: string
+
+    RejectBody:
+      type: object
+      properties:
+        reason:
+          type: string
+      required:
+        - reason
+
+    VendorDocument:
+      type: object
+      properties:
+        id:
+          type: integer
+        vendorId:
+          type: integer
+        documentType:
+          type: string
+          enum: [gst_certificate, pan, bank_proof, msme, other]
+        fileName:
+          type: string
+        fileUrl:
+          type: string
+        fileSize:
+          type: ["integer", "null"]
+        status:
+          type: string
+          enum: [pending, verified, rejected]
+        uploadedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - vendorId
+        - documentType
+        - fileName
+        - fileUrl
+        - status
+        - uploadedAt
+
+    UploadDocumentBody:
+      type: object
+      properties:
+        documentType:
+          type: string
+        fileName:
+          type: string
+        fileUrl:
+          type: string
+        fileSize:
+          type: integer
+      required:
+        - documentType
+        - fileName
+        - fileUrl
+
+    VendorPerformance:
+      type: object
+      properties:
+        vendorId:
+          type: integer
+        onTimeSubmissionRate:
+          type: number
+        rejectionRate:
+          type: number
+        avgCompletionDays:
+          type: number
+        qualityScore:
+          type: number
+        totalTasks:
+          type: integer
+        completedTasks:
+          type: integer
+        pendingTasks:
+          type: integer
+        rejectedTasks:
+          type: integer
+      required:
+        - vendorId
+        - onTimeSubmissionRate
+        - rejectionRate
+        - avgCompletionDays
+        - qualityScore
+        - totalTasks
+        - completedTasks
+        - pendingTasks
+        - rejectedTasks
+
+    # ── FORM ────────────────────────────────────────────────────────────────────
+    FormField:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [text, number, date, dropdown, radio, checkbox, file_upload, signature, table, conditional, section_header, textarea, email, phone]
+        label:
+          type: string
+        placeholder:
+          type: ["string", "null"]
+        required:
+          type: boolean
+        options:
+          type: ["array", "null"]
+          items:
+            type: string
+        conditionalLogic:
+          type: ["object", "null"]
+        order:
+          type: integer
+      required:
+        - id
+        - type
+        - label
+        - required
+        - order
+
+    Form:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: ["string", "null"]
+        templateType:
+          type: string
+          enum: [onboarding, audit, compliance, kyc, custom]
+        version:
+          type: integer
+        isPublished:
+          type: boolean
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/FormField"
+        createdBy:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - templateType
+        - version
+        - isPublished
+        - fields
+        - createdBy
+        - createdAt
+        - updatedAt
+
+    FormListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Form"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+      required:
+        - data
+        - meta
+
+    CreateFormBody:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        templateType:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/FormField"
+      required:
+        - name
+        - templateType
+        - fields
+
+    UpdateFormBody:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        templateType:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/FormField"
+
+    # ── TASK ────────────────────────────────────────────────────────────────────
+    Task:
+      type: object
+      properties:
+        id:
+          type: integer
+        taskId:
+          type: string
+        title:
+          type: string
+        description:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [draft, assigned, in_progress, submitted, ops_review, legal_review, approved, rejected, closed]
+        priority:
+          type: string
+          enum: [low, medium, high, critical]
+        dueDate:
+          type: ["string", "null"]
+          format: date-time
+        formId:
+          type: ["integer", "null"]
+        formName:
+          type: ["string", "null"]
+        parentTaskId:
+          type: ["integer", "null"]
+        assignedById:
+          type: ["integer", "null"]
+        assignedByName:
+          type: ["string", "null"]
+        departmentId:
+          type: ["integer", "null"]
+        departmentName:
+          type: ["string", "null"]
+        vendorIds:
+          type: array
+          items:
+            type: integer
+        vendorNames:
+          type: array
+          items:
+            type: string
+        slaConfigId:
+          type: ["integer", "null"]
+        formData:
+          type: ["object", "null"]
+        rejectionReason:
+          type: ["string", "null"]
+        slaBreached:
+          type: boolean
+        slaRemainingHours:
+          type: ["number", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - taskId
+        - title
+        - status
+        - priority
+        - vendorIds
+        - vendorNames
+        - slaBreached
+        - createdAt
+        - updatedAt
+
+    TaskListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Task"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+      required:
+        - data
+        - meta
+
+    CreateTaskBody:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        vendorIds:
+          type: array
+          items:
+            type: integer
+        formId:
+          type: integer
+        priority:
+          type: string
+        dueDate:
+          type: string
+        slaConfigId:
+          type: integer
+        departmentId:
+          type: integer
+        parentTaskId:
+          type: integer
+      required:
+        - title
+        - vendorIds
+        - priority
+
+    UpdateTaskBody:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        priority:
+          type: string
+        dueDate:
+          type: string
+        slaConfigId:
+          type: integer
+        departmentId:
+          type: integer
+
+    SubmitTaskBody:
+      type: object
+      properties:
+        formData:
+          type: object
+      required:
+        - formData
+
+    ApproveTaskBody:
+      type: object
+      properties:
+        comments:
+          type: string
+        createSubtasks:
+          type: boolean
+
+    TaskComment:
+      type: object
+      properties:
+        id:
+          type: integer
+        taskId:
+          type: integer
+        userId:
+          type: integer
+        userName:
+          type: string
+        userRole:
+          type: string
+        content:
+          type: string
+        mentions:
+          type: array
+          items:
+            type: integer
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - taskId
+        - userId
+        - userName
+        - userRole
+        - content
+        - mentions
+        - createdAt
+
+    CreateCommentBody:
+      type: object
+      properties:
+        content:
+          type: string
+        mentions:
+          type: array
+          items:
+            type: integer
+      required:
+        - content
+
+    # ── DEPARTMENT ──────────────────────────────────────────────────────────────
+    Department:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        headId:
+          type: ["integer", "null"]
+        headName:
+          type: ["string", "null"]
+        memberCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - memberCount
+        - createdAt
+
+    CreateDepartmentBody:
+      type: object
+      properties:
+        name:
+          type: string
+        headId:
+          type: integer
+      required:
+        - name
+
+    UpdateDepartmentBody:
+      type: object
+      properties:
+        name:
+          type: string
+        headId:
+          type: ["integer", "null"]
+
+    # ── NOTIFICATIONS ───────────────────────────────────────────────────────────
+    Notification:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        type:
+          type: string
+          enum: [task_assigned, task_rejected, task_approved, sla_reminder, sla_breached, vendor_approved, vendor_rejected, subtask_created, comment_mention]
+        title:
+          type: string
+        message:
+          type: string
+        entityType:
+          type: ["string", "null"]
+        entityId:
+          type: ["integer", "null"]
+        isRead:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - userId
+        - type
+        - title
+        - message
+        - isRead
+        - createdAt
+
+    NotificationListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Notification"
+        unreadCount:
+          type: integer
+      required:
+        - data
+        - unreadCount
+
+    # ── AUDIT ───────────────────────────────────────────────────────────────────
+    AuditLog:
+      type: object
+      properties:
+        id:
+          type: integer
+        entityType:
+          type: string
+        entityId:
+          type: integer
+        action:
+          type: string
+        userId:
+          type: ["integer", "null"]
+        userName:
+          type: ["string", "null"]
+        userRole:
+          type: ["string", "null"]
+        oldValue:
+          type: ["object", "null"]
+        newValue:
+          type: ["object", "null"]
+        ipAddress:
+          type: ["string", "null"]
+        description:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - entityType
+        - entityId
+        - action
+        - description
+        - createdAt
+
+    AuditLogListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditLog"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+      required:
+        - data
+        - meta
+
+    # ── SETTINGS ────────────────────────────────────────────────────────────────
+    AppSettings:
+      type: object
+      properties:
+        id:
+          type: integer
+        appName:
+          type: string
+        logoUrl:
+          type: ["string", "null"]
+        faviconUrl:
+          type: ["string", "null"]
+        primaryColor:
+          type: string
+        secondaryColor:
+          type: string
+        accentColor:
+          type: string
+        theme:
+          type: string
+          enum: [light, dark, system]
+        supportEmail:
+          type: ["string", "null"]
+        maxFileUploadMb:
+          type: integer
+        sessionTimeoutMinutes:
+          type: integer
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - appName
+        - primaryColor
+        - secondaryColor
+        - accentColor
+        - theme
+        - maxFileUploadMb
+        - sessionTimeoutMinutes
+        - updatedAt
+
+    UpdateSettingsBody:
+      type: object
+      properties:
+        appName:
+          type: string
+        logoUrl:
+          type: string
+        faviconUrl:
+          type: string
+        primaryColor:
+          type: string
+        secondaryColor:
+          type: string
+        accentColor:
+          type: string
+        theme:
+          type: string
+        supportEmail:
+          type: string
+        maxFileUploadMb:
+          type: integer
+        sessionTimeoutMinutes:
+          type: integer
+
+    SlaConfig:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        configType:
+          type: string
+          enum: [global, task_type, vendor_category, form_type]
+        vendorResponseDays:
+          type: integer
+        opsReviewDays:
+          type: integer
+        legalReviewDays:
+          type: integer
+        subtaskDays:
+          type: integer
+        reminderAt50Percent:
+          type: boolean
+        reminderAt80Percent:
+          type: boolean
+        escalateOnBreach:
+          type: boolean
+        isDefault:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - configType
+        - vendorResponseDays
+        - opsReviewDays
+        - legalReviewDays
+        - subtaskDays
+        - reminderAt50Percent
+        - reminderAt80Percent
+        - escalateOnBreach
+        - isDefault
+        - createdAt
+
+    CreateSlaConfigBody:
+      type: object
+      properties:
+        name:
+          type: string
+        configType:
+          type: string
+        vendorResponseDays:
+          type: integer
+        opsReviewDays:
+          type: integer
+        legalReviewDays:
+          type: integer
+        subtaskDays:
+          type: integer
+        reminderAt50Percent:
+          type: boolean
+        reminderAt80Percent:
+          type: boolean
+        escalateOnBreach:
+          type: boolean
+        isDefault:
+          type: boolean
+      required:
+        - name
+        - configType
+        - vendorResponseDays
+        - opsReviewDays
+        - legalReviewDays
+        - subtaskDays
+
+    UpdateSlaConfigBody:
+      type: object
+      properties:
+        name:
+          type: string
+        vendorResponseDays:
+          type: integer
+        opsReviewDays:
+          type: integer
+        legalReviewDays:
+          type: integer
+        subtaskDays:
+          type: integer
+        reminderAt50Percent:
+          type: boolean
+        reminderAt80Percent:
+          type: boolean
+        escalateOnBreach:
+          type: boolean
+        isDefault:
+          type: boolean
+
+    # ── DASHBOARD ───────────────────────────────────────────────────────────────
+    DashboardSummary:
+      type: object
+      properties:
+        totalVendors:
+          type: integer
+        activeVendors:
+          type: integer
+        pendingOnboarding:
+          type: integer
+        totalTasks:
+          type: integer
+        openTasks:
+          type: integer
+        overdueTasks:
+          type: integer
+        completedToday:
+          type: integer
+        slaBreachedCount:
+          type: integer
+        pendingApprovals:
+          type: integer
+        totalForms:
+          type: integer
+      required:
+        - totalVendors
+        - activeVendors
+        - pendingOnboarding
+        - totalTasks
+        - openTasks
+        - overdueTasks
+        - completedToday
+        - slaBreachedCount
+        - pendingApprovals
+        - totalForms
+
+    TrendDataPoint:
+      type: object
+      properties:
+        date:
+          type: string
+        created:
+          type: integer
+        completed:
+          type: integer
+        rejected:
+          type: integer
+      required:
+        - date
+        - created
+        - completed
+        - rejected
+
+    SlaComplianceReport:
+      type: object
+      properties:
+        overallComplianceRate:
+          type: number
+        onTimeCount:
+          type: integer
+        breachedCount:
+          type: integer
+        avgCompletionDays:
+          type: number
+        byDepartment:
+          type: array
+          items:
+            type: object
+            properties:
+              department:
+                type: string
+              complianceRate:
+                type: number
+              count:
+                type: integer
+            required:
+              - department
+              - complianceRate
+              - count
+      required:
+        - overallComplianceRate
+        - onTimeCount
+        - breachedCount
+        - avgCompletionDays
+        - byDepartment
+
+    DepartmentTaskStat:
+      type: object
+      properties:
+        departmentId:
+          type: integer
+        departmentName:
+          type: string
+        pending:
+          type: integer
+        inProgress:
+          type: integer
+        completed:
+          type: integer
+        overdue:
+          type: integer
+      required:
+        - departmentId
+        - departmentName
+        - pending
+        - inProgress
+        - completed
+        - overdue
+
+    VendorStats:
+      type: object
+      properties:
+        total:
+          type: integer
+        newCount:
+          type: integer
+        existingCount:
+          type: integer
+        preferredCount:
+          type: integer
+        blacklistedCount:
+          type: integer
+        pendingApproval:
+          type: integer
+        approvedThisMonth:
+          type: integer
+      required:
+        - total
+        - newCount
+        - existingCount
+        - preferredCount
+        - blacklistedCount
+        - pendingApproval
+        - approvedThisMonth

@@ -1,0 +1,513 @@
+from datetime import datetime
+from typing import Optional, List, Any
+from pydantic import BaseModel, EmailStr
+
+
+class PaginationMeta(BaseModel):
+    total: int
+    page: int
+    limit: int
+    totalPages: int
+
+
+class MessageResponse(BaseModel):
+    message: str
+
+
+# ── AUTH ─────────────────────────────────────────────────────────────────────
+
+class LoginBody(BaseModel):
+    email: str
+    password: str
+
+
+class RefreshTokenBody(BaseModel):
+    refreshToken: str
+
+
+class ChangePasswordBody(BaseModel):
+    currentPassword: str
+    newPassword: str
+
+
+class UserOut(BaseModel):
+    id: int
+    name: str
+    email: str
+    role: str
+    departmentId: Optional[int] = None
+    departmentName: Optional[str] = None
+    status: str
+    avatarUrl: Optional[str] = None
+    createdAt: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class AuthResponse(BaseModel):
+    accessToken: str
+    refreshToken: str
+    user: UserOut
+
+
+# ── USERS ─────────────────────────────────────────────────────────────────────
+
+class CreateUserBody(BaseModel):
+    name: str
+    email: str
+    password: str
+    role: str
+    departmentId: Optional[int] = None
+
+
+class UpdateUserBody(BaseModel):
+    name: Optional[str] = None
+    role: Optional[str] = None
+    departmentId: Optional[int] = None
+    status: Optional[str] = None
+    avatarUrl: Optional[str] = None
+
+
+class UserListResponse(BaseModel):
+    data: List[UserOut]
+    meta: PaginationMeta
+
+
+# ── VENDORS ───────────────────────────────────────────────────────────────────
+
+class VendorOut(BaseModel):
+    id: int
+    vendorId: str
+    companyName: str
+    pan: Optional[str] = None
+    gst: Optional[str] = None
+    contactPerson: str
+    email: str
+    phone: str
+    address: Optional[str] = None
+    bankName: Optional[str] = None
+    bankAccountNumber: Optional[str] = None
+    bankIfsc: Optional[str] = None
+    category: str
+    approvalStatus: str
+    approvalStep: str
+    performanceScore: Optional[float] = None
+    notes: Optional[str] = None
+    userId: Optional[int] = None
+    createdAt: datetime
+    updatedAt: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class CreateVendorBody(BaseModel):
+    companyName: str
+    pan: Optional[str] = None
+    gst: Optional[str] = None
+    contactPerson: str
+    email: str
+    phone: str
+    address: Optional[str] = None
+    bankName: Optional[str] = None
+    bankAccountNumber: Optional[str] = None
+    bankIfsc: Optional[str] = None
+    category: Optional[str] = "new"
+    notes: Optional[str] = None
+
+
+class UpdateVendorBody(BaseModel):
+    companyName: Optional[str] = None
+    pan: Optional[str] = None
+    gst: Optional[str] = None
+    contactPerson: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    address: Optional[str] = None
+    bankName: Optional[str] = None
+    bankAccountNumber: Optional[str] = None
+    bankIfsc: Optional[str] = None
+    category: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class ApproveVendorBody(BaseModel):
+    comments: Optional[str] = None
+
+
+class RejectBody(BaseModel):
+    reason: str
+
+
+class VendorListResponse(BaseModel):
+    data: List[VendorOut]
+    meta: PaginationMeta
+
+
+class VendorDocumentOut(BaseModel):
+    id: int
+    vendorId: int
+    documentType: str
+    fileName: str
+    fileUrl: str
+    fileSize: Optional[int] = None
+    status: str
+    uploadedAt: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class UploadDocumentBody(BaseModel):
+    documentType: str
+    fileName: str
+    fileUrl: str
+    fileSize: Optional[int] = None
+
+
+class VendorPerformance(BaseModel):
+    vendorId: int
+    onTimeSubmissionRate: float
+    rejectionRate: float
+    avgCompletionDays: float
+    qualityScore: float
+    totalTasks: int
+    completedTasks: int
+    pendingTasks: int
+    rejectedTasks: int
+
+
+# ── FORMS ─────────────────────────────────────────────────────────────────────
+
+class FormFieldSchema(BaseModel):
+    id: str
+    type: str
+    label: str
+    placeholder: Optional[str] = None
+    required: bool = False
+    options: Optional[List[str]] = None
+    conditionalLogic: Optional[dict] = None
+    order: int
+
+
+class FormOut(BaseModel):
+    id: int
+    name: str
+    description: Optional[str] = None
+    templateType: str
+    version: int
+    isPublished: bool
+    fields: List[Any]
+    createdBy: int
+    createdAt: datetime
+    updatedAt: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class CreateFormBody(BaseModel):
+    name: str
+    description: Optional[str] = None
+    templateType: str = "custom"
+    fields: List[Any] = []
+
+
+class UpdateFormBody(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    templateType: Optional[str] = None
+    fields: Optional[List[Any]] = None
+
+
+class FormListResponse(BaseModel):
+    data: List[FormOut]
+    meta: PaginationMeta
+
+
+# ── TASKS ─────────────────────────────────────────────────────────────────────
+
+class TaskOut(BaseModel):
+    id: int
+    taskId: str
+    title: str
+    description: Optional[str] = None
+    status: str
+    priority: str
+    dueDate: Optional[datetime] = None
+    formId: Optional[int] = None
+    formName: Optional[str] = None
+    parentTaskId: Optional[int] = None
+    assignedById: Optional[int] = None
+    assignedByName: Optional[str] = None
+    departmentId: Optional[int] = None
+    departmentName: Optional[str] = None
+    vendorIds: List[int] = []
+    vendorNames: List[str] = []
+    slaConfigId: Optional[int] = None
+    formData: Optional[dict] = None
+    rejectionReason: Optional[str] = None
+    slaBreached: bool = False
+    slaRemainingHours: Optional[float] = None
+    createdAt: datetime
+    updatedAt: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class CreateTaskBody(BaseModel):
+    title: str
+    description: Optional[str] = None
+    vendorIds: List[int]
+    formId: Optional[int] = None
+    priority: str = "medium"
+    dueDate: Optional[str] = None
+    slaConfigId: Optional[int] = None
+    departmentId: Optional[int] = None
+    parentTaskId: Optional[int] = None
+
+
+class UpdateTaskBody(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    priority: Optional[str] = None
+    dueDate: Optional[str] = None
+    slaConfigId: Optional[int] = None
+    departmentId: Optional[int] = None
+
+
+class SubmitTaskBody(BaseModel):
+    formData: dict
+
+
+class ApproveTaskBody(BaseModel):
+    comments: Optional[str] = None
+    createSubtasks: Optional[bool] = False
+
+
+class TaskListResponse(BaseModel):
+    data: List[TaskOut]
+    meta: PaginationMeta
+
+
+class TaskCommentOut(BaseModel):
+    id: int
+    taskId: int
+    userId: int
+    userName: str
+    userRole: str
+    content: str
+    mentions: List[int] = []
+    createdAt: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class CreateCommentBody(BaseModel):
+    content: str
+    mentions: Optional[List[int]] = []
+
+
+# ── DEPARTMENTS ───────────────────────────────────────────────────────────────
+
+class DepartmentOut(BaseModel):
+    id: int
+    name: str
+    headId: Optional[int] = None
+    headName: Optional[str] = None
+    memberCount: int = 0
+    createdAt: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class CreateDepartmentBody(BaseModel):
+    name: str
+    headId: Optional[int] = None
+
+
+class UpdateDepartmentBody(BaseModel):
+    name: Optional[str] = None
+    headId: Optional[int] = None
+
+
+# ── NOTIFICATIONS ─────────────────────────────────────────────────────────────
+
+class NotificationOut(BaseModel):
+    id: int
+    userId: int
+    type: str
+    title: str
+    message: str
+    entityType: Optional[str] = None
+    entityId: Optional[int] = None
+    isRead: bool
+    createdAt: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class NotificationListResponse(BaseModel):
+    data: List[NotificationOut]
+    unreadCount: int
+
+
+# ── AUDIT ─────────────────────────────────────────────────────────────────────
+
+class AuditLogOut(BaseModel):
+    id: int
+    entityType: str
+    entityId: int
+    action: str
+    userId: Optional[int] = None
+    userName: Optional[str] = None
+    userRole: Optional[str] = None
+    oldValue: Optional[dict] = None
+    newValue: Optional[dict] = None
+    ipAddress: Optional[str] = None
+    description: str
+    createdAt: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class AuditLogListResponse(BaseModel):
+    data: List[AuditLogOut]
+    meta: PaginationMeta
+
+
+# ── SETTINGS ──────────────────────────────────────────────────────────────────
+
+class AppSettingsOut(BaseModel):
+    id: int
+    appName: str
+    logoUrl: Optional[str] = None
+    faviconUrl: Optional[str] = None
+    primaryColor: str
+    secondaryColor: str
+    accentColor: str
+    theme: str
+    supportEmail: Optional[str] = None
+    maxFileUploadMb: int
+    sessionTimeoutMinutes: int
+    updatedAt: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class UpdateSettingsBody(BaseModel):
+    appName: Optional[str] = None
+    logoUrl: Optional[str] = None
+    faviconUrl: Optional[str] = None
+    primaryColor: Optional[str] = None
+    secondaryColor: Optional[str] = None
+    accentColor: Optional[str] = None
+    theme: Optional[str] = None
+    supportEmail: Optional[str] = None
+    maxFileUploadMb: Optional[int] = None
+    sessionTimeoutMinutes: Optional[int] = None
+
+
+class SlaConfigOut(BaseModel):
+    id: int
+    name: str
+    configType: str
+    vendorResponseDays: int
+    opsReviewDays: int
+    legalReviewDays: int
+    subtaskDays: int
+    reminderAt50Percent: bool
+    reminderAt80Percent: bool
+    escalateOnBreach: bool
+    isDefault: bool
+    createdAt: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class CreateSlaConfigBody(BaseModel):
+    name: str
+    configType: str = "global"
+    vendorResponseDays: int = 7
+    opsReviewDays: int = 3
+    legalReviewDays: int = 5
+    subtaskDays: int = 3
+    reminderAt50Percent: bool = True
+    reminderAt80Percent: bool = True
+    escalateOnBreach: bool = True
+    isDefault: bool = False
+
+
+class UpdateSlaConfigBody(BaseModel):
+    name: Optional[str] = None
+    vendorResponseDays: Optional[int] = None
+    opsReviewDays: Optional[int] = None
+    legalReviewDays: Optional[int] = None
+    subtaskDays: Optional[int] = None
+    reminderAt50Percent: Optional[bool] = None
+    reminderAt80Percent: Optional[bool] = None
+    escalateOnBreach: Optional[bool] = None
+    isDefault: Optional[bool] = None
+
+
+# ── DASHBOARD ─────────────────────────────────────────────────────────────────
+
+class DashboardSummary(BaseModel):
+    totalVendors: int
+    activeVendors: int
+    pendingOnboarding: int
+    totalTasks: int
+    openTasks: int
+    overdueTasks: int
+    completedToday: int
+    slaBreachedCount: int
+    pendingApprovals: int
+    totalForms: int
+
+
+class TrendDataPoint(BaseModel):
+    date: str
+    created: int
+    completed: int
+    rejected: int
+
+
+class DeptComplianceItem(BaseModel):
+    department: str
+    complianceRate: float
+    count: int
+
+
+class SlaComplianceReport(BaseModel):
+    overallComplianceRate: float
+    onTimeCount: int
+    breachedCount: int
+    avgCompletionDays: float
+    byDepartment: List[DeptComplianceItem]
+
+
+class DepartmentTaskStat(BaseModel):
+    departmentId: int
+    departmentName: str
+    pending: int
+    inProgress: int
+    completed: int
+    overdue: int
+
+
+class VendorStats(BaseModel):
+    total: int
+    newCount: int
+    existingCount: int
+    preferredCount: int
+    blacklistedCount: int
+    pendingApproval: int
+    approvedThisMonth: int
